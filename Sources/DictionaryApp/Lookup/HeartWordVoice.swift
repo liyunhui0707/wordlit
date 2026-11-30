@@ -2,10 +2,10 @@ import Foundation
 
 protocol WordVoice {
     var isInstalled: Bool { get }
-    func audio(ipa: String) async throws -> Data
+    func audio(word: String, selectedIPA: String?) async throws -> Data
 }
 
-/// Optional on-device pack. Only the phonetic reading goes to the local renderer.
+/// Optional on-device pack. Automatic readings use the exact word form; a manual choice overrides them.
 final class HeartWordVoice: WordVoice {
     private let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Wordlit/Voices/Kokoro-Heart-v1")
@@ -23,10 +23,15 @@ final class HeartWordVoice: WordVoice {
         }
     }
 
-    func audio(ipa: String) async throws -> Data {
+    func audio(word: String, selectedIPA: String?) async throws -> Data {
         try Task.checkCancellation()
-        if let saved = cache.object(forKey: ipa as NSString) { return saved as Data }
-        guard let renderer, !ipa.isEmpty, ipa.count <= 128 else { throw CocoaError(.fileReadUnknown) }
+        let spelling = AmericanPronunciation.spokenSpelling(word)
+        guard spelling.utf8.count <= 128,
+              spelling.range(of: #"\A[A-Za-z]+(?:['-][A-Za-z]+)*\z"#, options: .regularExpression) != nil
+        else { throw CocoaError(.fileReadUnknown) }
+        let key = (selectedIPA.map { "ipa:" + $0 } ?? "word:" + spelling) as NSString
+        if let saved = cache.object(forKey: key) { return saved as Data }
+        guard let renderer else { throw CocoaError(.fileReadUnknown) }
         let fm = FileManager.default
         let directory = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try fm.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -34,7 +39,8 @@ final class HeartWordVoice: WordVoice {
         let output = directory.appendingPathComponent("voice.wav")
         let process = Process()
         process.executableURL = interpreter
-        process.arguments = ["-I", "-B", renderer.path, root.path, ipa, output.path]
+        process.arguments = ["-I", "-B", renderer.path, root.path, spelling, selectedIPA ?? "",
+                             AmericanPronunciation.shared.lookup(spelling).first ?? "", output.path]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -48,7 +54,7 @@ final class HeartWordVoice: WordVoice {
         try Task.checkCancellation()
         guard process.terminationStatus == 0 else { throw CocoaError(.fileReadCorruptFile) }
         let data = try Data(contentsOf: output)
-        cache.setObject(data as NSData, forKey: ipa as NSString, cost: data.count)
+        cache.setObject(data as NSData, forKey: key, cost: data.count)
         return data
     }
 }

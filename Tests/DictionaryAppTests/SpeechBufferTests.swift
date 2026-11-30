@@ -6,12 +6,11 @@ import Testing
 @MainActor
 struct SpeechBufferTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["WORDLIT_CHECK_HEART"] == "1"),
-          arguments: ["necessitated", "clarification", "collaborators"])
+          arguments: ["necessitated", "clarification", "collaborators", "microbookishness"])
     func installedHeartPackProducesPlayableAudio(word: String) async throws {
         let voice = HeartWordVoice()
         try #require(voice.isInstalled)
-        let ipa = try #require(AmericanPronunciation.shared.lookup(word).first)
-        let audio = try await voice.audio(ipa: ipa)
+        let audio = try await voice.audio(word: word, selectedIPA: nil)
         let player = try AVAudioPlayer(data: audio)
         #expect(player.duration > 0.15 && player.duration < 5)
     }

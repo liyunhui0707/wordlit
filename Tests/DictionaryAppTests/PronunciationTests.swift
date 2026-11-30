@@ -59,41 +59,42 @@ struct PronunciationTests {
         #expect(driver.recordings == 1 && playback.playingText == nil)
     }
 
-    @MainActor @Test func heartIsUsedForLocalWordsAndPreservesRecordingPriority() async throws {
+    @MainActor @Test func heartOnlyUsesSelectedWordOrExplicitReadingEvenWithLegacyRecordingsEnabled() async throws {
         let driver = SilentSpeechDriver()
         let loader = ControlledRecordingLoader()
         let heart = TestHeartVoice()
         let playback = SpeechPlayback(driver: driver, loader: loader, heart: heart)
-        playback.useHeart = true
         playback.preferRecordings = true
-        playback.toggle("bank", isWord: true)
-        try await loader.resolve(with: .success(Data([1])))
-        try await waitForSource(playback, "录音来源与许可 · Wikimedia Commons")
-        playback.toggle("clarification", isWord: true)
-        try await loader.resolve(with: .failure(URLError(.notConnectedToInternet)))
-        try await waitForSource(playback, "本机合成 · Kokoro Heart")
-        #expect(driver.spoken.isEmpty)
+        playback.useHeart = true
+        for word in ["bank", "necessitated", "microbookishness"] {
+            playback.toggle(word, isWord: true)
+            try await waitForSource(playback, "本机合成 · Kokoro Heart")
+        }
         playback.toggle("read", ipa: "ˈɹɛd", isWord: true)
         try await waitForSource(playback, "本机合成 · Kokoro Heart")
-        let reading = try #require(AmericanPronunciation.shared.lookup("clarification").first)
-        #expect(await heart.readings == [reading, "ˈɹɛd"])
-        playback.preferRecordings = false
-        playback.toggle("vqxtralen", isWord: true)
+        #expect(await heart.words == ["bank", "necessitated", "microbookishness", "read"])
+        #expect(await heart.readings == [nil, nil, nil, "ˈɹɛd"])
+        #expect(await loader.requests == 0)
+        #expect(driver.spoken.isEmpty)
         playback.toggle("A complete sentence.")
-        #expect(driver.spoken == ["vqxtralen", "A complete sentence."])
+        #expect(driver.spoken == ["A complete sentence."])
     }
 
-    @MainActor @Test func unavailableHeartAudioFallsBackToSystemAndStoppedWordsStaySilent() async throws {
+    @MainActor @Test func failedHeartWordReportsErrorAndCancelledWordStaysSilent() async throws {
         let driver = SilentSpeechDriver()
         let playback = SpeechPlayback(driver: driver, heart: FailingHeartVoice())
         playback.useHeart = true
         playback.toggle("necessitated", isWord: true)
-        try await waitForSource(playback, "本机语音 · Synthetic US（标准）")
-        #expect(driver.spoken == ["necessitated"] && driver.lastIPA == nil)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while playback.message == nil && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(playback.message != nil && playback.playingText == nil)
+        #expect(driver.spoken.isEmpty && driver.recordings == 0)
         playback.toggle("read", ipa: "ˈɹɛd", isWord: true)
         playback.stop()
         try await Task.sleep(for: .milliseconds(30))
-        #expect(driver.spoken == ["necessitated"] && playback.playingText == nil)
+        #expect(playback.message == nil && playback.playingText == nil && driver.spoken.isEmpty)
     }
 
     @MainActor private func waitForSource(_ playback: SpeechPlayback, _ label: String) async throws {
@@ -153,8 +154,10 @@ private final class SilentSpeechDriver: SpeechDriver {
 private actor ControlledRecordingLoader: RecordingLoader {
     private var waiting: CheckedContinuation<Data, Error>?
 
+    var requests = 0
     func audio(for recording: AmericanRecording) async throws -> Data {
-        try await withCheckedThrowingContinuation { waiting = $0 }
+        requests += 1
+        return try await withCheckedThrowingContinuation { waiting = $0 }
     }
 
     func waitForRequest() async throws {
@@ -174,16 +177,18 @@ private actor ControlledRecordingLoader: RecordingLoader {
 
 private actor TestHeartVoice: WordVoice {
     nonisolated var isInstalled: Bool { true }
-    var readings: [String] = []
-    func audio(ipa: String) async throws -> Data {
-        readings.append(ipa)
+    var words: [String] = []
+    var readings: [String?] = []
+    func audio(word: String, selectedIPA: String?) async throws -> Data {
+        words.append(word)
+        readings.append(selectedIPA)
         return Data([2])
     }
 }
 
 private struct FailingHeartVoice: WordVoice {
     let isInstalled = true
-    func audio(ipa: String) async throws -> Data {
+    func audio(word: String, selectedIPA: String?) async throws -> Data {
         try await Task.sleep(for: .milliseconds(5))
         throw CocoaError(.fileReadCorruptFile)
     }

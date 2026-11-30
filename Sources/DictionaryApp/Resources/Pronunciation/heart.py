@@ -1,5 +1,7 @@
-"""Render one CMUdict reading with the optional local Kokoro Heart voice pack."""
+"""Render a US word or selected reading with the optional local Kokoro Heart voice pack."""
 import json
+import re
+from types import SimpleNamespace
 import sys
 import wave
 from pathlib import Path
@@ -8,11 +10,35 @@ import numpy as np
 import onnxruntime as ort
 
 
-def render(root, ipa, destination):
+def model_ipa(ipa):
     # Kokoro's English tokenizer uses one symbol for each diphthong and affricate.
     for source, target in (("eɪ", "A"), ("aɪ", "I"), ("oʊ", "O"), ("aʊ", "W"),
                            ("ɔɪ", "Y"), ("dʒ", "ʤ"), ("tʃ", "ʧ"), ("ɝ", "ɜɹ")):
         ipa = ipa.replace(source, target)
+    # Printed IPA marks a syllable boundary; Kokoro places stress at its vowel.
+    return re.sub(r"([ˈˌ])([^ˈˌɑæʌɔɛɜəɚɪiʊuAIOWY]+)", r"\2\1", ipa)
+
+
+def word_phones(root, word, selected_ipa, reference_ipa):
+    if selected_ipa:
+        return model_ipa(selected_ipa)
+    index = root / "us-words-v1.json"
+    if index.is_file():
+        readings = json.loads(index.read_text())
+        phones = readings.get(word) or readings.get(word.lower())
+        if phones:
+            return phones
+    if reference_ipa:
+        return model_ipa(reference_ipa)
+    from misaki.espeak import EspeakFallback
+    phones, _ = EspeakFallback(british=False)(SimpleNamespace(text=word))
+    if not phones:
+        raise ValueError("No English reading")
+    return phones
+
+
+def render(root, word, selected_ipa, reference_ipa, destination):
+    ipa = word_phones(root, word, selected_ipa, reference_ipa)
     vocab = json.loads((root / "tokenizer.json").read_text())["model"]["vocab"]
     tokens = [vocab[symbol] for symbol in ipa + "."]
     styles = np.fromfile(root / "af_heart.bin", dtype=np.float32).reshape(-1, 1, 256)
@@ -32,4 +58,4 @@ def render(root, ipa, destination):
 
 
 if __name__ == "__main__":
-    render(Path(sys.argv[1]), sys.argv[2], sys.argv[3])
+    render(Path(sys.argv[1]), *sys.argv[2:])
