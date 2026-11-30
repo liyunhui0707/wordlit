@@ -194,6 +194,23 @@ struct AXWebSelectionReader {
         return pieces.isEmpty ? nil : pieces.joined(separator: " ")
     }
 
+    // A wrapped selection's bounding box can cover neighboring words.
+    func wordBounds(_ selection: Selection, containing point: CGPoint) -> CGRect? {
+        let element = selection.element
+        guard selection.sentence != nil, selection.target.unicodeScalars.allSatisfy(CharacterSet.letters.contains),
+              let start = endpoint(selection.marker, .start), let end = endpoint(selection.marker, .end),
+              case .value(let first) = parameter(element, .lineForTextMarker, start),
+              case .value(let last) = parameter(element, .lineForTextMarker, end),
+              let line = first as? Int, line >= 0, line != NSNotFound, last as? Int == line,
+              case .value(let value) = parameter(element, .boundsForTextMarkerRange, selection.marker),
+              CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        let axValue = value as! AXValue
+        var rect = CGRect.zero
+        guard AXValueGetType(axValue) == .cgRect, AXValueGetValue(axValue, .cgRect, &rect),
+              !rect.isEmpty, !rect.isInfinite, rect.contains(point) else { return nil }
+        return rect
+    }
+
     static func matches(_ first: Selection, _ second: Selection) -> Bool {
         CFEqual(first.element, second.element) && CFEqual(first.marker, second.marker) &&
         SelectionLocation.sameUnits(first.target, second.target) && SelectionLocation.sameUnits(first.text, second.text) &&

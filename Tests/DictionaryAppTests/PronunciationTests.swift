@@ -11,12 +11,21 @@ struct PronunciationTests {
         #expect(AmericanPronunciation.ipa(["INVALID"]) == nil)
     }
 
-    @Test func bundledReadingsAreAvailableOfflineAndUnknownWordsStayUnknown() async {
-        #expect(await AmericanPronunciation.shared.lookup("bank") == ["ˈbæŋk"])
-        let read = await AmericanPronunciation.shared.lookup("read")
+    @Test func bundledReadingsAreAvailableOfflineAndUnknownWordsStayUnknown() {
+        #expect(AmericanPronunciation.shared.lookup("bank") == ["ˈbæŋk"])
+        #expect(AmericanPronunciation.shared.lookup("endeavored") == ["ɪnˈdɛvɚd"])
+        #expect(AmericanPronunciation.shared.lookup("endeavor") == ["ɪnˈdɛvɚ"])
+        let read = AmericanPronunciation.shared.lookup("read")
         #expect(read.contains("ˈɹɛd") && read.contains("ˈɹid"))
-        #expect(await AmericanPronunciation.shared.lookup("vqxtralen").isEmpty)
-        #expect(await AmericanPronunciation.shared.lookup("This is a sentence.").isEmpty)
+        #expect(AmericanPronunciation.shared.lookup("vqxtralen").isEmpty)
+        #expect(AmericanPronunciation.shared.lookup("This is a sentence.").isEmpty)
+    }
+
+    @Test func classicAndEloquenceVoicesAreExcludedEvenWhenNotFlaggedAsNovelty() {
+        #expect(!AmericanVoice.isReadingVoice("com.apple.speech.synthesis.voice.Junior"))
+        #expect(!AmericanVoice.isReadingVoice("com.apple.eloquence.en-US.Eddy"))
+        #expect(AmericanVoice.isReadingVoice("com.apple.voice.compact.en-US.Samantha"))
+        #expect(AmericanVoice.isReadingVoice("com.apple.voice.premium.en-US.Zoe"))
     }
 
     @MainActor @Test func playbackIsExplicitCancellableAndNeverFallsBackToAnotherLocale() {

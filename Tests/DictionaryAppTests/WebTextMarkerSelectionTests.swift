@@ -132,6 +132,35 @@ struct WebTextMarkerSelectionTests {
         #expect(result.capture?.reason == .rangeMismatch)
     }
 
+    @Test(arguments: [ClipboardFailure.unchanged, .unpreservableContents, .shortcutModifierHeld])
+    func readestRetainsVerifiedWordAndSentenceWhenCopyIsUnavailable(failure: ClipboardFailure) async throws {
+        let fixture = Fixture()
+        fixture.bundleID = "com.bilingify.readest"
+        fixture.target = "interest"
+        fixture.nativeSentence = "The puzzle sparked her interest in clocks."
+        let captured = try await capture(fixture) { ClipboardCapture(text: nil, failure: failure) }
+        #expect(captured.target == "interest")
+        #expect(captured.context == fixture.nativeSentence && captured.containingSentence == fixture.nativeSentence)
+        #expect(captured.capture?.reliability == .heuristic && captured.capture?.range == nil)
+    }
+
+    @Test(arguments: ["outside", "scrolled", "newMarker", "focusChanged", "wrapped", "ambiguous", "otherApp", "restorationFailed"])
+    func copyFailureCannotSubmitUncorroboratedReadestContext(mode: String) async {
+        let fixture = Fixture()
+        fixture.bundleID = mode == "otherApp" ? "other.reader" : "com.bilingify.readest"
+        fixture.nativeSentence = mode == "ambiguous" ? "The bank bought the bank." : "They rested on the bank."
+        fixture.mode = mode
+        if mode == "outside" { fixture.point = .zero }
+        await #expect(throws: CaptureFailure.self) {
+            _ = try await capture(fixture) {
+                if mode == "scrolled" { fixture.bounds.origin.x += 4 }
+                if mode == "newMarker" { fixture.change = "marker" }
+                if mode == "focusChanged" { fixture.change = "focus" }
+                return ClipboardCapture(text: nil, failure: mode == "restorationFailed" ? .restorationFailed : .unchanged)
+            }
+        }
+    }
+
     @Test func copyFailureCannotBeBypassedByAReadableMarker() async {
         do {
             _ = try await capture(Fixture()) { ClipboardCapture(text: nil, failure: .unchanged) }
@@ -181,6 +210,9 @@ struct WebTextMarkerSelectionTests {
         var bodyReads = 0
         var childReads = 0
         var frameSearch = "unsupported"
+        var bundleID = "synthetic.reader"
+        var bounds = CGRect(x: 20, y: 30, width: 90, height: 20)
+        var point = CGPoint(x: 50, y: 40)
         var ordinarySelection = false
         var sourceBound = false
         var globalFocusReads = 0
@@ -235,6 +267,11 @@ struct WebTextMarkerSelectionTests {
             }, readParameter: { [self] _, attribute, parameter in
                 if mode == "parameterFailure" { return .failure(.cannotComplete) }
                 switch attribute {
+                case .lineForTextMarker:
+                    return .value(NSNumber(value: mode == "wrapped" && (parameter as? String) == "end" ? 2 : 1))
+                case .boundsForTextMarkerRange:
+                    var rect = bounds
+                    return .value(AXValueCreate(.cgRect, &rect)!)
                 case .elementsForSearchPredicate:
                     switch frameSearch {
                     case "unsupported": return .failure(.attributeUnsupported)
@@ -262,7 +299,7 @@ struct WebTextMarkerSelectionTests {
                 }
             }, markerEndpoint: { [self] _, edge in
                 nativeSentence == nil || mode == "missingEndpoint" ? nil : (edge == .start ? "start" : "end") as CFString
-            }, bundleIdentifier: { _ in "synthetic.reader" })
+            }, pointerLocation: { self.point }, bundleIdentifier: { _ in self.bundleID })
         }
     }
 }

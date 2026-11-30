@@ -296,7 +296,11 @@ struct NativeAppearanceTests {
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DICTIONARY_UI_PREVIEWS"] != nil))
     func revisedWordTranslationAndEditableReviewStayWithinPopup() async throws {
-        _ = await AmericanPronunciation.shared.lookup("company")
+        let pronunciationSize = NSSize(width: 360, height: 42)
+        try await host(PronunciationView(word: "endeavored").frame(width: 360, height: 42),
+                       size: pronunciationSize, preview: "endeavored-pronunciation") { view in
+            #expect(view.fittingSize.width <= pronunciationSize.width)
+        }
         let sentence = "Later, the company repaired the bridge after the storm."
         let word = try LookupRequest.captured(target: "company", context: sentence, sentence: sentence,
             source: "Synthetic Books", capture: .init(reliability: .heuristic, method: .screenOCR))

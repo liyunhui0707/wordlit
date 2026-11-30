@@ -4,6 +4,26 @@ import Testing
 
 @MainActor
 struct SelectionReaderTests {
+    @Test(arguments: ["released", "sourceChanged", "held"])
+    func readestWaitsForOptionBeforeCopying(mode: String) async throws {
+        let board = FakeSelectionPasteboard("previous")
+        var waits = 0
+        var copies = 0
+        let reader = SelectionReader(pasteboard: board, copy: {
+            copies += 1
+            board.replace("interest")
+            return true
+        }, wait: { waits += 1 }, now: { Date(timeIntervalSince1970: Double(waits) / 10) })
+        let result = try await reader.readSelectionResult(waitForOptionRelease: true,
+            optionIsDown: { waits == 0 || mode == "held" },
+            isSourceCurrent: { waits == 0 || mode != "sourceChanged" })
+        #expect(waits > 0 && waits <= 5)
+        #expect(copies == (mode == "released" ? 1 : 0))
+        #expect(result.text == (mode == "released" ? "interest" : nil))
+        #expect(result.failure == (mode == "held" ? .shortcutModifierHeld : mode == "sourceChanged" ? .interrupted : nil))
+        #expect(board.text == "previous")
+    }
+
     @Test func noChangeDoesNotReturnOldClipboardAsSelection() async throws {
         let board = FakeSelectionPasteboard("private old")
         let reader = SelectionReader(pasteboard: board, copy: { true }, wait: {}, now: advancingClock())
