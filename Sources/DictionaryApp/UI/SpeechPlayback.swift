@@ -4,6 +4,12 @@ import SwiftUI
 struct AmericanVoice: Identifiable, Equatable {
     let id: String
     let name: String
+
+    // Some classic voices (including Junior) report no novelty trait on macOS.
+    static func isReadingVoice(_ id: String) -> Bool {
+        guard id.hasPrefix("com.apple."), !id.hasPrefix("com.apple.eloquence.") else { return false }
+        return !["Fred", "Junior", "Kathy", "Ralph"].contains { id == "com.apple.speech.synthesis.voice." + $0 }
+    }
 }
 
 @MainActor
@@ -21,11 +27,12 @@ final class SystemSpeechDriver: NSObject, SpeechDriver, AVSpeechSynthesizerDeleg
     var onFinished: (() -> Void)?
     var voices: [AmericanVoice] {
         AVSpeechSynthesisVoice.speechVoices().filter {
-            $0.language == "en-US" && $0.identifier.hasPrefix("com.apple.") &&
+            $0.language == "en-US" && AmericanVoice.isReadingVoice($0.identifier) &&
             !$0.voiceTraits.contains(.isNoveltyVoice) && !$0.voiceTraits.contains(.isPersonalVoice)
         }.sorted {
             if $0.quality != $1.quality { return $0.quality.rawValue > $1.quality.rawValue }
-            return $0.name < $1.name
+            if ($0.name == "Samantha") != ($1.name == "Samantha") { return $0.name == "Samantha" }
+            return $0.identifier < $1.identifier
         }
             .map { AmericanVoice(id: $0.identifier, name: $0.name) }
     }
@@ -102,8 +109,14 @@ struct SpeechButton: View {
 
 struct PronunciationView: View {
     let word: String
-    @State private var readings: [String] = []
+    private let readings: [String]
     @State private var selected = 0
+
+    init(word: String) {
+        self.word = word
+        readings = AmericanPronunciation.shared.lookup(word)
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             if readings.count == 1 { Text("美 /\(readings[0])/").textSelection(.enabled) }
@@ -112,15 +125,13 @@ struct PronunciationView: View {
                     ForEach(readings.indices, id: \.self) { Text("/\(readings[$0])/").tag($0) }
                 }.labelsHidden().fixedSize().help("有多种美式读音，请选择与语境对应的读音。")
             }
-            SpeechButton(text: word, ipa: readings.indices.contains(selected) ? readings[selected] : nil)
+            SpeechButton(text: word, ipa: readings.count > 1 && readings.indices.contains(selected) ? readings[selected] : nil)
             if !readings.isEmpty {
                 Menu { Text("CMUdict 美式宽式音标参考；未按语境排序。系统合成发音，不是真人录音。") } label: {
                     Image(systemName: "info.circle")
                 }.menuStyle(.borderlessButton).fixedSize().help("音标与发音来源")
             }
         }.font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
-            .task(id: word) { readings = []; selected = 0; let values = await AmericanPronunciation.shared.lookup(word)
-                guard !Task.isCancelled else { return }; readings = values }
     }
 }
 
