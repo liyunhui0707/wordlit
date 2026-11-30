@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct SpeechBufferTests {
     /// Silent, in-memory synthesis only: never plays to speakers or orders a window front.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["DICTIONARY_SPEECH_BUFFER_CHECK"] == "1"), .timeLimit(.minutes(1)), arguments: ["endeavored", "bank"])
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["DICTIONARY_SPEECH_BUFFER_CHECK"] == "1"), .timeLimit(.minutes(1)), arguments: ["endeavored", "conceptions", "bank"])
     func installedAmericanVoiceProducesAudio(word: String) async throws {
         let voices = SystemSpeechDriver().voices
         let selected = try #require(voices.first)
@@ -14,9 +14,9 @@ struct SpeechBufferTests {
         #expect(voice.language == "en-US")
         #expect(!voice.voiceTraits.contains(.isNoveltyVoice) && !voice.voiceTraits.contains(.isPersonalVoice))
         let synthesizer = AVSpeechSynthesizer()
-        let utterance = word == "endeavored" ? AVSpeechUtterance(string: word) :
-            AVSpeechUtterance(attributedString: NSAttributedString(string: word,
-                attributes: [NSAttributedString.Key(AVSpeechSynthesisIPANotationAttribute): "bæŋk"]))
+        let ipa = try #require(AmericanPronunciation.shared.lookup(word).first)
+        let utterance = AVSpeechUtterance(attributedString: NSAttributedString(string: word,
+                attributes: [NSAttributedString.Key(AVSpeechSynthesisIPANotationAttribute): ipa]))
         utterance.voice = voice
         let buffers = SpeechBufferCounter()
         synthesizer.write(utterance) { buffer in buffers.append(buffer) }

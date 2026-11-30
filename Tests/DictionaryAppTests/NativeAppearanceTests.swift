@@ -297,8 +297,8 @@ struct NativeAppearanceTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DICTIONARY_UI_PREVIEWS"] != nil))
     func revisedWordTranslationAndEditableReviewStayWithinPopup() async throws {
         let pronunciationSize = NSSize(width: 360, height: 42)
-        try await host(PronunciationView(word: "endeavored").frame(width: 360, height: 42),
-                       size: pronunciationSize, preview: "endeavored-pronunciation") { view in
+        try await host(PronunciationView(word: "concep\u{00ad}tions").frame(width: 360, height: 42),
+                       size: pronunciationSize, preview: "conceptions-pronunciation") { view in
             #expect(view.fittingSize.width <= pronunciationSize.width)
         }
         let sentence = "Later, the company repaired the bridge after the storm."

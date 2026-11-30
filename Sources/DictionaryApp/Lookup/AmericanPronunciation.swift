@@ -23,9 +23,17 @@ final class AmericanPronunciation {
         return Bundle.module.url(forResource: "cmudict", withExtension: "dict", subdirectory: "Pronunciation")
     }
 
-    func lookup(_ raw: String) -> [String] {
-        let word = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    /// EPUB renderers can insert discretionary breaks inside an otherwise ordinary word.
+    static func spokenSpelling(_ raw: String) -> String {
+        raw.replacingOccurrences(of: "\u{00AD}", with: "")
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .replacingOccurrences(of: "\u{2060}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "’", with: "'")
+    }
+
+    func lookup(_ raw: String) -> [String] {
+        let word = Self.spokenSpelling(raw).lowercased()
         if let cached = cache.object(forKey: word as NSString) as? [String] { return cached }
         guard let dictionary, word.range(of: "^[a-z]+(?:['-][a-z]+)*$", options: .regularExpression) != nil else { return [] }
 
