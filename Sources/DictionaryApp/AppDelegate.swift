@@ -398,8 +398,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let report=firstReport { firstReport=nil; return report }
                 return extractor.extractReport()
             },
-            clipboard: { [self] in try await selectionReader.readSelectionResult() },
-            isSourceCurrent: { !source.isTerminated && NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier })
+            clipboard: { [self] in
+                try await selectionReader.readSelectionResult(
+                    waitForOptionRelease: source.bundleIdentifier == ContextExtractor.readestBundleID,
+                    isSourceCurrent: isCurrent)
+            }, isSourceCurrent: isCurrent)
         let bundleID = source.bundleIdentifier ?? ""
         var screenStatus: ScreenContextStatus?
         var captured = try await BooksScreenFallback.capture(enabled:screenEnabled,isBooks:isBooks,

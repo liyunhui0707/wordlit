@@ -59,7 +59,22 @@ final class SelectionReader {
 
     func readSelection() async throws -> String? { try await readSelectionResult().text }
 
-    func readSelectionResult() async throws -> ClipboardCapture {
+    func readSelectionResult(
+        waitForOptionRelease: Bool = false,
+        optionIsDown: () -> Bool = { CGEventSource.flagsState(.combinedSessionState).contains(.maskAlternate) },
+        isSourceCurrent: () -> Bool = { true }
+    ) async throws -> ClipboardCapture {
+        // Releasing D triggers the hotkey even if Option is still physically held.
+        if waitForOptionRelease {
+            let deadline = now().addingTimeInterval(0.5)
+            while optionIsDown() {
+                guard isSourceCurrent() else { return ClipboardCapture(text: nil, failure: .interrupted) }
+                guard now() < deadline else { return ClipboardCapture(text: nil, failure: .shortcutModifierHeld) }
+                try await wait()
+            }
+        }
+        try Task.checkCancellation()
+        guard isSourceCurrent() else { return ClipboardCapture(text: nil, failure: .interrupted) }
         let previousChangeCount = pasteboard.changeCount
         guard let previousItems = pasteboard.snapshot(), pasteboard.changeCount == previousChangeCount else {
             return ClipboardCapture(text: nil, failure: .unpreservableContents)

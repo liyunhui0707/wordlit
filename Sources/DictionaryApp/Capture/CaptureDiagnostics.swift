@@ -14,6 +14,8 @@ enum AXParameterizedAttribute: String {
     case sentenceForTextMarker = "AXSentenceTextMarkerRangeForTextMarker"
     case lengthForTextMarkerRange = "AXLengthForTextMarkerRange"
     case uiElementForTextMarker = "AXUIElementForTextMarker"
+    case lineForTextMarker = "AXLineForTextMarker"
+    case boundsForTextMarkerRange = "AXBoundsForTextMarkerRange"
     case elementsForSearchPredicate = "AXUIElementsForSearchPredicate"
 
     static func live(_ element: AXUIElement, _ attribute: Self, _ parameter: CFTypeRef) -> AXRead {
@@ -65,7 +67,7 @@ enum CaptureIssueCode: String, Codable {
 }
 
 enum ClipboardFailure: String, Codable {
-    case eventsUnavailable, unchanged, unusableText, interrupted, unpreservableContents, restorationFailed
+    case eventsUnavailable, unchanged, unusableText, interrupted, unpreservableContents, restorationFailed, shortcutModifierHeld
 }
 
 struct CaptureIssue: Codable, Equatable {
@@ -107,6 +109,7 @@ struct CaptureReport {
     var booksSelection: BooksSelectionReader.Selection? = nil
     var webSelection: AXWebSelectionReader.Selection? = nil
     var focus: CaptureFocus? = nil
+    var readestWordBounds: CGRect? = nil
 }
 
 struct CaptureFocus {
@@ -135,6 +138,9 @@ struct CaptureFailure: LocalizedError {
         }
         if details.issues.contains(where: { $0.code == .accessibilityNotTrusted }) {
             return "当前 Wordlit 尚无选词权限。请在系统设置中为当前应用开启辅助功能，再重试。"
+        }
+        if details.issues.contains(where: { $0.clipboardReason == .shortcutModifierHeld }) {
+            return "请松开 ⌥ 键，再按一次 ⌥D 查询选中的词。"
         }
         if details.issues.contains(where: { $0.code == .noSelection }) {
             return "没有读到选中文字。请先选中英文再试，也可以在主窗口输入。"
@@ -282,6 +288,25 @@ final class NativeCapturePipeline {
             let capture = SelectionLocation(reliability: .targetOnly, method: .clipboard, reason: reason)
             details.includeQuality(capture)
             return CapturedContext(target: text, context: text, containingSentence: nil, diagnostics: details, capture: capture)
+        }
+        // If Readest ignored Copy, corroborate the native word at the pointer on
+        // both sides of the attempt. Never substitute it for a different copied word.
+        if !isBooks, result.text == nil, let failure = result.failure,
+           [.unchanged, .unpreservableContents, .shortcutModifierHeld].contains(failure),
+           let bounds = report.readestWordBounds, let before = report.webSelection,
+           let sentence = before.sentence {
+            let after = ax()
+            try requireSource(details)
+            if let current = after.webSelection, AXWebSelectionReader.matches(before, current),
+               report.focus?.matches(after.focus) == true, after.readestWordBounds == bounds,
+               let captured = after.captured, captured.capture?.reliability == .heuristic,
+               captured.context == sentence {
+                let location = SelectionLocation(reliability: .heuristic, method: .axTreeWalk)
+                details.strategy = .axTreeWalk
+                details.includeQuality(location)
+                return CapturedContext(target: current.target, context: sentence, containingSentence: sentence,
+                                       diagnostics: details, capture: location)
+            }
         }
         details.add(CaptureIssue(code: .clipboardFallbackFailed, clipboardReason: result.failure ?? .unusableText))
         throw CaptureFailure(details: details)

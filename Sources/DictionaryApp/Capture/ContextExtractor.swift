@@ -13,6 +13,7 @@ struct CapturedContext {
 }
 
 final class ContextExtractor {
+    static let readestBundleID = "com.bilingify.readest"
     private let sourceApplication: AXUIElement?
     private let readAttribute: (AXUIElement, AXAttribute) -> AXRead
     private let bundleIdentifier: (AXUIElement) -> String?
@@ -21,17 +22,21 @@ final class ContextExtractor {
     private var details = CaptureDetails()
     private var booksSelection: BooksSelectionReader.Selection?
     private var webSelection: AXWebSelectionReader.Selection?
+    private let pointerLocation: () -> CGPoint?
+    private var readestWordBounds: CGRect?
     private var focus: CaptureFocus?
 
     init(sourceApplication: AXUIElement? = nil,
          readAttribute: @escaping (AXUIElement, AXAttribute) -> AXRead = AXRead.live,
          readParameter: @escaping (AXUIElement, AXParameterizedAttribute, CFTypeRef) -> AXRead = AXParameterizedAttribute.live,
          markerEndpoint: @escaping (CFTypeRef, AXTextMarkerEndpoint) -> CFTypeRef? = AXTextMarkerEndpoint.live,
+         pointerLocation: @escaping () -> CGPoint? = { CGEvent(source: nil)?.location },
          bundleIdentifier: @escaping (AXUIElement) -> String? = { app in
              var pid: pid_t = 0
              guard AXUIElementGetPid(app, &pid) == .success else { return nil }
              return NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
          }) {
+        self.pointerLocation = pointerLocation
         self.sourceApplication = sourceApplication
         self.readAttribute = readAttribute
         self.readParameter = readParameter
@@ -44,9 +49,10 @@ final class ContextExtractor {
         booksSelection = nil
         webSelection = nil
         focus = nil
+        readestWordBounds = nil
         let captured = extract()
         return CaptureReport(captured: captured, details: details, booksSelection: booksSelection,
-                             webSelection: webSelection, focus: focus)
+                             webSelection: webSelection, focus: focus, readestWordBounds: readestWordBounds)
     }
 
     private func read(_ element: AXUIElement, _ attribute: AXAttribute) -> CFTypeRef? {
@@ -190,7 +196,9 @@ final class ContextExtractor {
                       let currentFocus = focusedElementAttribute(app, .focusedUIElement), CFEqual(focused, currentFocus) else { return nil }
                 webSelection = second
                 details.strategy = .axTreeWalk
-                // NativeCapturePipeline must independently copy-confirm this target.
+                if bundleIdentifier(app) == Self.readestBundleID, let point = pointerLocation() {
+                    readestWordBounds = reader.wordBounds(second, containing: point)
+                }
                 return Self.contextForCopiedNativeTarget(second.target, text: second.text)
             }
             guard ["AXToolbar", "AXButton", "AXGroup", "AXScrollArea", "AXStaticText"].contains(role),
