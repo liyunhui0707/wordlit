@@ -59,6 +59,51 @@ struct PronunciationTests {
         #expect(driver.recordings == 1 && playback.playingText == nil)
     }
 
+    @MainActor @Test func heartIsUsedForLocalWordsAndPreservesRecordingPriority() async throws {
+        let driver = SilentSpeechDriver()
+        let loader = ControlledRecordingLoader()
+        let heart = TestHeartVoice()
+        let playback = SpeechPlayback(driver: driver, loader: loader, heart: heart)
+        playback.useHeart = true
+        playback.preferRecordings = true
+        playback.toggle("bank", isWord: true)
+        try await loader.resolve(with: .success(Data([1])))
+        try await waitForSource(playback, "录音来源与许可 · Wikimedia Commons")
+        playback.toggle("clarification", isWord: true)
+        try await loader.resolve(with: .failure(URLError(.notConnectedToInternet)))
+        try await waitForSource(playback, "本机合成 · Kokoro Heart")
+        #expect(driver.spoken.isEmpty)
+        playback.toggle("read", ipa: "ˈɹɛd", isWord: true)
+        try await waitForSource(playback, "本机合成 · Kokoro Heart")
+        let reading = try #require(AmericanPronunciation.shared.lookup("clarification").first)
+        #expect(await heart.readings == [reading, "ˈɹɛd"])
+        playback.preferRecordings = false
+        playback.toggle("vqxtralen", isWord: true)
+        playback.toggle("A complete sentence.")
+        #expect(driver.spoken == ["vqxtralen", "A complete sentence."])
+    }
+
+    @MainActor @Test func unavailableHeartAudioFallsBackToSystemAndStoppedWordsStaySilent() async throws {
+        let driver = SilentSpeechDriver()
+        let playback = SpeechPlayback(driver: driver, heart: FailingHeartVoice())
+        playback.useHeart = true
+        playback.toggle("necessitated", isWord: true)
+        try await waitForSource(playback, "本机语音 · Synthetic US（标准）")
+        #expect(driver.spoken == ["necessitated"] && driver.lastIPA == nil)
+        playback.toggle("read", ipa: "ˈɹɛd", isWord: true)
+        playback.stop()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(driver.spoken == ["necessitated"] && playback.playingText == nil)
+    }
+
+    @MainActor private func waitForSource(_ playback: SpeechPlayback, _ label: String) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while playback.lastSource?.label != label {
+            guard ContinuousClock.now < deadline else { throw URLError(.timedOut) }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+    }
+
     @MainActor @Test func automaticPlaybackPicksUpAnEnhancedVoiceAfterInstallation() {
         let driver = SilentSpeechDriver()
         let playback = SpeechPlayback(driver: driver)
@@ -124,5 +169,22 @@ private actor ControlledRecordingLoader: RecordingLoader {
         try await waitForRequest()
         waiting?.resume(with: result)
         waiting = nil
+    }
+}
+
+private actor TestHeartVoice: WordVoice {
+    nonisolated var isInstalled: Bool { true }
+    var readings: [String] = []
+    func audio(ipa: String) async throws -> Data {
+        readings.append(ipa)
+        return Data([2])
+    }
+}
+
+private struct FailingHeartVoice: WordVoice {
+    let isInstalled = true
+    func audio(ipa: String) async throws -> Data {
+        try await Task.sleep(for: .milliseconds(5))
+        throw CocoaError(.fileReadCorruptFile)
     }
 }

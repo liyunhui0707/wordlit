@@ -5,6 +5,17 @@ import Testing
 
 @MainActor
 struct SpeechBufferTests {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WORDLIT_CHECK_HEART"] == "1"),
+          arguments: ["necessitated", "clarification", "collaborators"])
+    func installedHeartPackProducesPlayableAudio(word: String) async throws {
+        let voice = HeartWordVoice()
+        try #require(voice.isInstalled)
+        let ipa = try #require(AmericanPronunciation.shared.lookup(word).first)
+        let audio = try await voice.audio(ipa: ipa)
+        let player = try AVAudioPlayer(data: audio)
+        #expect(player.duration > 0.15 && player.duration < 5)
+    }
+
     /// Silent, in-memory synthesis only: never plays to speakers or orders a window front.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DICTIONARY_SPEECH_BUFFER_CHECK"] == "1"), .timeLimit(.minutes(1)), arguments: ["endeavored", "conceptions", "bank"])
     func installedAmericanVoiceProducesAudio(word: String) async throws {

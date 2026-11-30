@@ -106,6 +106,12 @@ final class SpeechPlayback: ObservableObject {
     @Published var preferRecordings: Bool {
         didSet { preferences?.set(preferRecordings, forKey: "preferAmericanRecordings"); stop() }
     }
+    @Published var useHeart: Bool {
+        didSet { preferences?.set(useHeart, forKey: "useHeartForWords"); stop() }
+    }
+    var heartInstalled: Bool { heart.isInstalled }
+    private let heart: WordVoice
+
     @Published private(set) var lastSource: (text: String, label: String, page: URL?)?
     @Published private(set) var playingText: String?
     @Published private(set) var message: String?
@@ -118,7 +124,10 @@ final class SpeechPlayback: ObservableObject {
     private let loader: RecordingLoader
     private var pending: Task<Void, Never>?
 
-    init(driver: SpeechDriver, preferences: UserDefaults? = nil, loader: RecordingLoader = CommonsRecordingLoader()) {
+    init(driver: SpeechDriver, preferences: UserDefaults? = nil, loader: RecordingLoader = CommonsRecordingLoader(),
+         heart: WordVoice = HeartWordVoice()) {
+        self.heart = heart
+        useHeart = preferences?.bool(forKey: "useHeartForWords") ?? false
         self.loader = loader
         self.preferRecordings = preferences?.bool(forKey: "preferAmericanRecordings") ?? false
         self.driver = driver; self.preferences = preferences
@@ -144,8 +153,13 @@ final class SpeechPlayback: ObservableObject {
         message = nil
         lastSource = nil
         playingText = text
-        guard preferRecordings, isWord, ipa == nil, let recording = AmericanRecording(word: text) else {
+        guard isWord else {
             speakLocally(text, ipa: ipa)
+            return
+        }
+        let recording = preferRecordings && ipa == nil ? AmericanRecording(word: text) : nil
+        guard let recording else {
+            playLocalWord(text, ipa: ipa)
             return
         }
         pending = Task {
@@ -153,9 +167,29 @@ final class SpeechPlayback: ObservableObject {
             guard !Task.isCancelled else { return }
             pending = nil
             if let data, driver.playRecording(data, rate: Float(rate), onFailure: { [weak self] in
-                self?.speakLocally(text, ipa: ipa)
+                self?.playLocalWord(text, ipa: ipa)
             }) {
                 lastSource = (text, "录音来源与许可 · Wikimedia Commons", recording.filePage)
+            } else {
+                playLocalWord(text, ipa: ipa)
+            }
+        }
+    }
+
+    private func playLocalWord(_ text: String, ipa: String?) {
+        guard useHeart, heartInstalled,
+              let reading = ipa ?? AmericanPronunciation.shared.lookup(text).first else {
+            speakLocally(text, ipa: ipa)
+            return
+        }
+        pending = Task {
+            let audio = try? await heart.audio(ipa: reading)
+            guard !Task.isCancelled else { return }
+            pending = nil
+            if let audio, driver.playRecording(audio, rate: Float(rate), onFailure: { [weak self] in
+                self?.speakLocally(text, ipa: ipa)
+            }) {
+                lastSource = (text, "本机合成 · Kokoro Heart", nil)
             } else {
                 speakLocally(text, ipa: ipa)
             }
@@ -278,10 +312,13 @@ struct SpeechSettingsView: View {
             Toggle("优先播放美式真人录音", isOn: $playback.preferRecordings)
             Text("开启后，点击单词发音会向 Wikimedia Commons 查询该词。没有对应录音时使用本机语音。")
                 .font(.caption).foregroundStyle(DictionaryStyle.secondary)
+            if playback.heartInstalled {
+                Toggle("单词离线发音使用 Heart", isOn: $playback.useHeart)
+            }
             if playback.voices.isEmpty {
                 Text("尚无可用的美式系统语音。请在 macOS 朗读设置中准备英语（美国）语音。")
             } else {
-                Picker("语音", selection: $playback.voiceID) {
+                Picker("系统语音", selection: $playback.voiceID) {
                     Text("自动（优先高质量）").tag("")
                     ForEach(playback.voices) { Text($0.displayName).tag($0.id) }
                 }
