@@ -138,13 +138,13 @@ final class SpeechPlayback: ObservableObject {
         if installed != voices { voices = installed }
     }
 
-    func toggle(_ text: String, ipa: String? = nil, wordRecording: Bool = false) {
+    func toggle(_ text: String, ipa: String? = nil, isWord: Bool = false) {
         if playingText == text { stop(); return }
         stop()
         message = nil
         lastSource = nil
         playingText = text
-        guard preferRecordings, wordRecording, let recording = AmericanRecording(word: text) else {
+        guard preferRecordings, isWord, ipa == nil, let recording = AmericanRecording(word: text) else {
             speakLocally(text, ipa: ipa)
             return
         }
@@ -188,14 +188,14 @@ final class SpeechPlayback: ObservableObject {
 struct SpeechButton: View {
     let text: String
     var ipa: String? = nil
-    var wordRecording = false
+    var isWord = false
     var label = "美式发音"
     @ObservedObject private var playback = SpeechPlayback.shared
     var body: some View {
-        Button { playback.toggle(text, ipa: ipa, wordRecording: wordRecording) } label: {
+        Button { playback.toggle(text, ipa: ipa, isWord: isWord) } label: {
             Label(playback.playingText == text ? "停止" : label, systemImage: playback.playingText == text ? "stop.fill" : "speaker.wave.2")
         }.font(.system(size: 12)).buttonStyle(.borderless)
-            .help(playback.preferRecordings && wordRecording ? "按词形查找美式录音，缺少时使用本机语音" : "播放本机美式语音")
+            .help(playback.preferRecordings && isWord && ipa == nil ? "按词形查找美式录音，缺少时使用本机语音" : "播放本机美式语音")
             .accessibilityIdentifier("american-pronunciation-play")
             .popover(isPresented: Binding(get: { playback.message != nil }, set: { if !$0 { playback.dismissMessage() } })) {
                 Text(playback.message ?? "").font(.system(size: 13)).padding().frame(width: 280)
@@ -232,8 +232,7 @@ struct PronunciationView: View {
                     Text("暂无音标").foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
-                SpeechButton(text: word, ipa: selectedReading ?? readings.first,
-                             wordRecording: selectedReading == nil)
+                SpeechButton(text: word, ipa: selectedReading, isWord: true)
                     .fixedSize()
             }.font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
             if showsReadings {

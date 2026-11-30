@@ -33,25 +33,25 @@ struct PronunciationTests {
         #expect(AmericanVoice.isReadingVoice("com.apple.voice.premium.en-US.Zoe"))
     }
 
-    @MainActor @Test func wordRecordingIsOptInAndMissUsesSelectedIPA() async throws {
+    @MainActor @Test func automaticWordPlaybackUsesSpellingAndAnExplicitReadingUsesIPA() async throws {
         let driver = SilentSpeechDriver()
         let loader = ControlledRecordingLoader()
         let playback = SpeechPlayback(driver: driver, loader: loader)
-        playback.toggle("bank", ipa: "bæŋk", wordRecording: true)
-        #expect(driver.spoken == ["bank"])
+        playback.toggle("bank", isWord: true)
+        #expect(driver.spoken == ["bank"] && driver.lastIPA == nil)
         playback.preferRecordings = true
-        playback.toggle("read", ipa: "ɹɛd") // An explicitly selected reading stays local.
+        playback.toggle("read", ipa: "ɹɛd", isWord: true) // An explicitly selected reading stays local.
         #expect(driver.lastIPA == "ɹɛd")
-        playback.toggle("bank", wordRecording: true)
+        playback.toggle("bank", isWord: true)
         try await loader.resolve(with: .success(Data([1])))
         for _ in 0..<100 where driver.recordings == 0 { await Task.yield() }
         #expect(driver.recordings == 1 && playback.lastSource?.page != nil)
-        playback.toggle("conceptions", ipa: "kənˈsɛpʃənz", wordRecording: true)
+        playback.toggle("necessitated", isWord: true)
         try await loader.resolve(with: .failure(URLError(.notConnectedToInternet)))
-        for _ in 0..<100 where driver.lastIPA != "kənˈsɛpʃənz" { await Task.yield() }
-        #expect(driver.spoken == ["bank", "read", "conceptions"] && driver.lastIPA == "kənˈsɛpʃənz")
+        for _ in 0..<100 where driver.spoken.last != "necessitated" { await Task.yield() }
+        #expect(driver.spoken == ["bank", "read", "necessitated"] && driver.lastIPA == nil)
         #expect(playback.lastSource?.page == nil)
-        playback.toggle("bank", wordRecording: true)
+        playback.toggle("bank", isWord: true)
         try await loader.waitForRequest()
         playback.stop()
         try await loader.resolve(with: .success(Data([2])))
