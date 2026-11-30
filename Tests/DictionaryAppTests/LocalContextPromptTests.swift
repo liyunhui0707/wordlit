@@ -210,7 +210,7 @@ private final class ContextTransport: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         Self.lock.withLock { Self.recorded.append(request) }
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
-        let body = #"{"message":{"role":"assistant","content":"{\"meaning_in_context\":\"银行\"}"}}"#
+        let body = #"{"message":{"role":"assistant","content":"{\"meaning_in_context\":\"银行\",\"example_translation\":\"银行开门了。\"}"}}"#
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)

@@ -20,6 +20,7 @@ struct PronunciationTests {
             #expect(AmericanPronunciation.spokenSpelling(spelling) == "conceptions")
         }
         #expect(AmericanPronunciation.shared.lookup("con cep tions").isEmpty)
+        #expect(AmericanPronunciation.shared.lookup("characteristic") == ["ˌkɛɹəktəˈɹɪstɪk"])
         let read = AmericanPronunciation.shared.lookup("read")
         #expect(read.contains("ˈɹɛd") && read.contains("ˈɹid"))
         #expect(AmericanPronunciation.shared.lookup("vqxtralen").isEmpty)
