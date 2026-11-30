@@ -14,9 +14,9 @@ struct AmericanRecordingTests {
         }
     }
 
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["WORDLIT_CHECK_PUBLIC_RECORDING"] == "1"))
-    func publicBankRecordingDecodesWithoutSpeakerPlayback() async throws {
-        let recording = try #require(AmericanRecording(word: "bank"))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WORDLIT_CHECK_PUBLIC_RECORDING"] == "1"), arguments: ["bank", "ourselves"])
+    func publicRecordingDecodesWithoutSpeakerPlayback(word: String) async throws {
+        let recording = try #require(AmericanRecording(word: word))
         let loader = CommonsRecordingLoader()
         let data = try await loader.audio(for: recording)
         let player = try AVAudioPlayer(data: data)

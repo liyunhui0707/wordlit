@@ -301,6 +301,10 @@ struct NativeAppearanceTests {
                        size: pronunciationSize, preview: "conceptions-pronunciation") { view in
             #expect(view.fittingSize.width <= pronunciationSize.width)
         }
+        try await host(PronunciationView(word: "ourselves").frame(width: 360, height: 42),
+                       size: pronunciationSize, preview: "ourselves-pronunciation") { view in
+            #expect(view.fittingSize.width <= pronunciationSize.width)
+        }
         let sentence = "Later, the company repaired the bridge after the storm."
         let word = try LookupRequest.captured(target: "company", context: sentence, sentence: sentence,
             source: "Synthetic Books", capture: .init(reliability: .heuristic, method: .screenOCR))

@@ -177,6 +177,11 @@ final class SpeechPlayback: ObservableObject {
         driver.stop()
         playingText = nil
     }
+    func clearPronunciation(for word: String) {
+        if playingText == word { stop() }
+        if lastSource?.text == word { lastSource = nil }
+    }
+
     func dismissMessage() { message = nil }
 }
 
@@ -202,7 +207,8 @@ struct SpeechButton: View {
 struct PronunciationView: View {
     let word: String
     private let readings: [String]
-    @State private var selected = 0
+    @State private var selectedReading: String?
+    @State private var showsReadings = false
     @ObservedObject private var playback = SpeechPlayback.shared
 
     init(word: String) {
@@ -213,22 +219,32 @@ struct PronunciationView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 12) {
-                if readings.count > 1 {
-                    Picker("美式音标", selection: $selected) {
-                        ForEach(readings.indices, id: \.self) { Text("/\(readings[$0])/").tag($0) }
-                    }.labelsHidden().help("有多种美式读音，请选择与语境对应的读音。")
-                } else if let reading = readings.first {
+                if let reading = selectedReading ?? readings.first {
                     Text("/\(reading)/").textSelection(.enabled)
                         .accessibilityLabel("美式音标 /\(reading)/")
-                        .help("CMUdict 美式宽式音标")
+                        .help("CMUdict 美式宽式音标参考")
+                    if readings.count > 1 {
+                        Button(showsReadings ? "收起" : "其他读音") { showsReadings.toggle() }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(showsReadings ? "收起读音选择" : "展开读音选择")
+                    }
                 } else {
                     Text("暂无音标").foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
-                SpeechButton(text: word, ipa: readings.indices.contains(selected) ? readings[selected] : nil,
-                             wordRecording: readings.count <= 1)
+                SpeechButton(text: word, ipa: selectedReading ?? readings.first,
+                             wordRecording: selectedReading == nil)
                     .fixedSize()
             }.font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
+            if showsReadings {
+                VStack(alignment: .leading, spacing: 6) {
+                    readingOption(nil, title: "自动")
+                    ForEach(readings, id: \.self) { reading in
+                        readingOption(reading, title: "/\(reading)/")
+                    }
+                }
+                .font(.system(size: 12)).padding(.vertical, 4)
+            }
             if let source = playback.lastSource, source.text == word {
                 if let page = source.page {
                     Link(source.label, destination: page).font(.caption)
@@ -237,6 +253,21 @@ struct PronunciationView: View {
                 }
             }
         }
+    }
+
+    private func readingOption(_ reading: String?, title: String) -> some View {
+        Button {
+            playback.clearPronunciation(for: word)
+            selectedReading = reading
+            showsReadings = false
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark").opacity(selectedReading == reading ? 1 : 0)
+                Text(title)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selectedReading == reading ? .isSelected : [])
     }
 }
 
@@ -259,9 +290,9 @@ struct SpeechSettingsView: View {
                 SpeechButton(text: "They walked along the bank of the river.", label: "试听")
             }
             if !playback.voices.contains(where: { $0.quality != .default }) {
-                Text("想要更自然的声音，可在系统设置的“辅助功能”中为英语（美国）添加增强或优质朗读语音。")
+                Text("在“系统设置 → 无障碍 → 阅读与朗读”中，点“系统声音”旁的 ⓘ，试听并下载英语（美国）的增强或优质声音。")
                     .font(.caption)
-                Link("Apple 语音安装指南", destination: URL(string: "https://support.apple.com/guide/mac-help/mchlp2290/mac")!)
+                Link("打开“阅读与朗读”设置", destination: URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?TextToSpeech")!)
             }
         }.font(.system(size: 13))
         .onAppear { playback.refreshVoices() }
