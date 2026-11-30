@@ -77,7 +77,10 @@ struct PronunciationTests {
         #expect(await loader.requests == 0)
         #expect(driver.spoken.isEmpty)
         playback.toggle("A complete sentence.")
-        #expect(driver.spoken == ["A complete sentence."])
+        try await waitForSource(playback, "本机合成 · Kokoro Heart")
+        #expect(await heart.passages == ["A complete sentence."])
+        #expect(driver.spoken.isEmpty && driver.recordings == 5)
+        #expect(await loader.requests == 0)
     }
 
     @MainActor @Test func failedHeartWordReportsErrorAndCancelledWordStaysSilent() async throws {
@@ -91,7 +94,7 @@ struct PronunciationTests {
         }
         #expect(playback.message != nil && playback.playingText == nil)
         #expect(driver.spoken.isEmpty && driver.recordings == 0)
-        playback.toggle("read", ipa: "ˈɹɛd", isWord: true)
+        playback.toggle("The robin landed by the river.")
         playback.stop()
         try await Task.sleep(for: .milliseconds(30))
         #expect(playback.message == nil && playback.playingText == nil && driver.spoken.isEmpty)
@@ -175,8 +178,13 @@ private actor ControlledRecordingLoader: RecordingLoader {
     }
 }
 
-private actor TestHeartVoice: WordVoice {
+private actor TestHeartVoice: HeartVoiceRendering {
     nonisolated var isInstalled: Bool { true }
+    var passages: [String] = []
+    func audio(passage: String) async throws -> Data {
+        passages.append(passage)
+        return Data([3])
+    }
     var words: [String] = []
     var readings: [String?] = []
     func audio(word: String, selectedIPA: String?) async throws -> Data {
@@ -186,7 +194,11 @@ private actor TestHeartVoice: WordVoice {
     }
 }
 
-private struct FailingHeartVoice: WordVoice {
+private struct FailingHeartVoice: HeartVoiceRendering {
+    func audio(passage: String) async throws -> Data {
+        try await Task.sleep(for: .milliseconds(5))
+        throw CocoaError(.fileReadCorruptFile)
+    }
     let isInstalled = true
     func audio(word: String, selectedIPA: String?) async throws -> Data {
         try await Task.sleep(for: .milliseconds(5))

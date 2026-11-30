@@ -1,4 +1,4 @@
-"""Render a US word or selected reading with the optional local Kokoro Heart voice pack."""
+"""Render English words and passages with the local Kokoro Heart voice pack."""
 import json
 import re
 from types import SimpleNamespace
@@ -37,25 +37,56 @@ def word_phones(root, word, selected_ipa, reference_ipa):
     return phones
 
 
-def render(root, word, selected_ipa, reference_ipa, destination):
-    ipa = word_phones(root, word, selected_ipa, reference_ipa)
+def passage_chunks(text):
+    from misaki.espeak import EspeakFallback
+    phonemize = EspeakFallback(british=False)
+    text = " ".join(text.replace("\u00ad", "").split())
+    if not text:
+        raise ValueError("Empty passage")
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        phones, _ = phonemize(SimpleNamespace(text=sentence))
+        if not phones:
+            raise ValueError("No English reading")
+        phones = phones.replace("-", " ").strip()
+        # Keep each inference comfortably inside Kokoro's 510-token context.
+        # Prefer a clause or word boundary, preserving every phone in the tail.
+        while len(phones) > 220:
+            window = phones[:220]
+            boundary = max(window.rfind(mark) for mark in ",;:—")
+            if boundary < 0:
+                boundary = window.rfind(" ")
+            end = boundary + 1 if boundary >= 0 else len(window)
+            yield phones[:end].strip()
+            phones = phones[end:].lstrip()
+        if phones:
+            yield phones
+
+
+def render(root, chunks, destination, max_chunk_seconds):
     vocab = json.loads((root / "tokenizer.json").read_text())["model"]["vocab"]
-    tokens = [vocab[symbol] for symbol in ipa + "."]
     styles = np.fromfile(root / "af_heart.bin", dtype=np.float32).reshape(-1, 1, 256)
     options = ort.SessionOptions()
     options.intra_op_num_threads = 2
     ort.disable_telemetry_events()
     session = ort.InferenceSession(str(root / "model_quantized.onnx"),
                                    sess_options=options, providers=["CPUExecutionProvider"])
-    audio = session.run(None, {"input_ids": np.array([[0, *tokens, 0]], dtype=np.int64),
-                               "style": styles[len(tokens)],
-                               "speed": np.array([1.0], dtype=np.float32)})[0].reshape(-1)
-    if not 0 < len(audio) <= 24000 * 12 or not np.isfinite(audio).all() or np.max(np.abs(audio)) < .001:
-        raise ValueError("Invalid synthesized audio")
     with wave.open(destination, "wb") as output:
         output.setparams((1, 2, 24000, 0, "NONE", ""))
-        output.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
+        for phones in chunks:
+            tokens = [vocab[symbol] for symbol in phones]
+            audio = session.run(None, {"input_ids": np.array([[0, *tokens, 0]], dtype=np.int64),
+                                       "style": styles[len(tokens)],
+                                       "speed": np.array([1.0], dtype=np.float32)})[0].reshape(-1)
+            if (not 0 < len(audio) <= 24000 * max_chunk_seconds or not np.isfinite(audio).all()
+                    or np.max(np.abs(audio)) < .001):
+                raise ValueError("Invalid synthesized audio")
+            output.writeframes((np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes())
 
 
 if __name__ == "__main__":
-    render(Path(sys.argv[1]), *sys.argv[2:])
+    root = Path(sys.argv[1])
+    if sys.argv[2:3] == ["--passage"]:
+        render(root, passage_chunks(sys.stdin.read()), sys.argv[3], 60)
+    else:
+        phones = word_phones(root, *sys.argv[2:5])
+        render(root, [phones + "."], sys.argv[5], 12)

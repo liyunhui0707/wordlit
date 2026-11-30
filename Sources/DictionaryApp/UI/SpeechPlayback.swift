@@ -110,7 +110,7 @@ final class SpeechPlayback: ObservableObject {
         didSet { preferences?.set(useHeart, forKey: "useHeartForWords"); stop() }
     }
     var heartInstalled: Bool { heart.isInstalled }
-    private let heart: WordVoice
+    private let heart: HeartVoiceRendering
 
     @Published private(set) var lastSource: (text: String, label: String, page: URL?)?
     @Published private(set) var playingText: String?
@@ -125,7 +125,7 @@ final class SpeechPlayback: ObservableObject {
     private var pending: Task<Void, Never>?
 
     init(driver: SpeechDriver, preferences: UserDefaults? = nil, loader: RecordingLoader = CommonsRecordingLoader(),
-         heart: WordVoice = HeartWordVoice()) {
+         heart: HeartVoiceRendering = HeartWordVoice()) {
         self.heart = heart
         useHeart = preferences?.bool(forKey: "useHeartForWords") ?? false
         self.loader = loader
@@ -153,12 +153,12 @@ final class SpeechPlayback: ObservableObject {
         message = nil
         lastSource = nil
         playingText = text
-        guard isWord else {
-            speakLocally(text, ipa: ipa)
+        if useHeart {
+            playHeart(text, ipa: ipa, isWord: isWord)
             return
         }
-        if useHeart {
-            playHeartWord(text, ipa: ipa)
+        guard isWord else {
+            speakLocally(text, ipa: ipa)
             return
         }
         let recording = preferRecordings && ipa == nil ? AmericanRecording(word: text) : nil
@@ -180,17 +180,22 @@ final class SpeechPlayback: ObservableObject {
         }
     }
 
-    private func playHeartWord(_ text: String, ipa: String?) {
+    private func playHeart(_ text: String, ipa: String?, isWord: Bool) {
         guard heartInstalled else {
-            wordPlaybackFailed("未找到本机 Heart 语音包。请检查发音设置。")
+            playbackFailed("未找到本机 Heart 语音包。请检查发音设置。")
             return
         }
         pending = Task {
-            let audio = try? await heart.audio(word: text, selectedIPA: ipa)
+            let audio: Data?
+            if isWord {
+                audio = try? await heart.audio(word: text, selectedIPA: ipa)
+            } else {
+                audio = try? await heart.audio(passage: text)
+            }
             guard !Task.isCancelled else { return }
             pending = nil
             let reportFailure: () -> Void = { [weak self] in
-                self?.wordPlaybackFailed("Heart 暂时无法朗读这个词，请重试。")
+                self?.playbackFailed("Heart 暂时无法朗读，请重试。")
             }
             if let audio, driver.playRecording(audio, rate: Float(rate), onFailure: reportFailure) {
                 lastSource = (text, "本机合成 · Kokoro Heart", nil)
@@ -200,7 +205,7 @@ final class SpeechPlayback: ObservableObject {
         }
     }
 
-    private func wordPlaybackFailed(_ detail: String) {
+    private func playbackFailed(_ detail: String) {
         lastSource = nil
         playingText = nil
         message = detail
@@ -239,7 +244,7 @@ struct SpeechButton: View {
         Button { playback.toggle(text, ipa: ipa, isWord: isWord) } label: {
             Label(playback.playingText == text ? "停止" : label, systemImage: playback.playingText == text ? "stop.fill" : "speaker.wave.2")
         }.font(.system(size: 12)).buttonStyle(.borderless)
-            .help(isWord && playback.useHeart ? "用 Heart 离线朗读单词" : playback.preferRecordings && isWord && ipa == nil ? "按词形查找美式录音，缺少时使用本机语音" : "播放本机美式语音")
+            .help(playback.useHeart ? "用 Heart 离线朗读英文" : playback.preferRecordings && isWord && ipa == nil ? "按词形查找美式录音，缺少时使用本机语音" : "播放本机美式语音")
             .accessibilityIdentifier("american-pronunciation-play")
             .popover(isPresented: Binding(get: { playback.message != nil }, set: { if !$0 { playback.dismissMessage() } })) {
                 Text(playback.message ?? "").font(.system(size: 13)).padding().frame(width: 280)
@@ -319,27 +324,32 @@ struct SpeechSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("美式发音").font(.headline)
-            if playback.heartInstalled || playback.useHeart {
-                Toggle("单词发音只用 Heart", isOn: $playback.useHeart)
+            Picker("朗读声音", selection: Binding(
+                get: { playback.useHeart ? "kokoro-heart" : playback.voiceID },
+                set: { value in
+                    playback.useHeart = value == "kokoro-heart"
+                    if !playback.useHeart { playback.voiceID = value }
+                }
+            )) {
+                if playback.heartInstalled || playback.useHeart {
+                    Text("Kokoro Heart（本机）").tag("kokoro-heart")
+                }
+                Text("自动（系统语音）").tag("")
+                ForEach(playback.voices) { Text($0.displayName).tag($0.id) }
             }
-            if playback.useHeart {
-                SpeechButton(text: "necessitated", isWord: true, label: "试听 Heart")
-            } else {
+            if !playback.useHeart {
                 Toggle("优先播放美式真人录音", isOn: $playback.preferRecordings)
                 Text("开启后，点击单词发音会向 Wikimedia Commons 查询该词。没有对应录音时使用本机语音。")
                     .font(.caption).foregroundStyle(DictionaryStyle.secondary)
             }
-            if playback.voices.isEmpty {
-                Text("尚无可用的美式系统语音。请在 macOS 朗读设置中准备英语（美国）语音。")
-            } else {
-                Picker("系统语音", selection: $playback.voiceID) {
-                    Text("自动（优先高质量）").tag("")
-                    ForEach(playback.voices) { Text($0.displayName).tag($0.id) }
+            HStack { Text("语速"); Slider(value: $playback.rate, in: 0.6...1.2); Text(playback.rate, format: .number.precision(.fractionLength(1))) }
+            HStack(spacing: 16) {
+                if playback.useHeart {
+                    SpeechButton(text: "necessitated", isWord: true, label: "试听单词")
                 }
-                HStack { Text("语速"); Slider(value: $playback.rate, in: 0.6...1.2); Text(playback.rate, format: .number.precision(.fractionLength(1))) }
                 SpeechButton(text: "They walked along the bank of the river.", label: "试听整句")
             }
-            if !playback.voices.contains(where: { $0.quality != .default }) {
+            if !playback.useHeart && !playback.voices.contains(where: { $0.quality != .default }) {
                 Text("在“系统设置 → 无障碍 → 阅读与朗读”中，点“系统声音”旁的 ⓘ，试听并下载英语（美国）的增强或优质声音。")
                     .font(.caption)
                 Link("打开“阅读与朗读”设置", destination: URL(string: "x-apple.systempreferences:com.apple.Accessibility-Settings.extension?TextToSpeech")!)

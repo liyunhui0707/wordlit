@@ -15,6 +15,14 @@ struct SpeechBufferTests {
         #expect(player.duration > 0.15 && player.duration < 5)
     }
 
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["WORDLIT_CHECK_HEART"] == "1"))
+    func installedHeartRendersConnectedSpeechAcrossChunks() async throws {
+        let text = String(repeating: "In 2008, we walked across the bridge to visit the blue house. ", count: 5)
+        let audio = try await HeartWordVoice().audio(passage: text + "The final word is silver.")
+        let player = try AVAudioPlayer(data: audio)
+        #expect(player.duration > 12)
+    }
+
     /// Silent, in-memory synthesis only: never plays to speakers or orders a window front.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["DICTIONARY_SPEECH_BUFFER_CHECK"] == "1"), .timeLimit(.minutes(1)), arguments: ["endeavored", "conceptions", "bank"])
     func installedAmericanVoiceProducesAudio(word: String) async throws {
