@@ -10,6 +10,10 @@ struct MainWindowView: View {
     @ObservedObject var serviceSettings: LookupServiceSettings = .preview()
     var onSetup: () -> Void = {}
     var onPermissionSettings: (() -> Void)? = nil
+    var local: LocalModelSettings?
+    var cloud: CloudSettings?
+    var onReadingGuide: () -> Void = {}
+    @State private var setupSection: DictionarySettingsSection = .service
     @StateObject private var presentation = MainWindowPresentation()
 
     private var isHome: Bool { if case .idle = coordinator.manual { return true }; return false }
@@ -23,9 +27,6 @@ struct MainWindowView: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(10)
                     .foregroundStyle(DictionaryStyle.accent)
                     .background(DictionaryStyle.accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
-                Text("在语境里理解，\n然后继续阅读。")
-                    .font(.system(size: 12)).lineSpacing(5).foregroundStyle(DictionaryStyle.secondary)
-                    .padding(.horizontal, 8)
                 Spacer()
                 Button(action: onSetup) {
                     Label(serviceSettings.label, systemImage: serviceSettings.selected == .deepSeek ? "cloud" : "desktopcomputer")
@@ -63,12 +64,12 @@ struct MainWindowView: View {
                     VStack(alignment: .leading, spacing: 22) {
                         if isHome {
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("WORDS, IN CONTEXT.").font(.system(size: 10, weight: .semibold))
-                                    .tracking(2).foregroundStyle(DictionaryStyle.accent)
-                                Text("读懂英文，继续阅读。")
-                                    .font(.system(size: 27, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-                                Text(serviceSettings.usesOfflineDictionary ? "输入英文单词，即可查看离线中文释义。" : "输入单词查看释义，输入句段查看完整译文。")
-                                    .font(.system(size: 13)).foregroundStyle(DictionaryStyle.secondary)
+                                Text("结合原句查词，或翻译整句")
+                                    .font(.system(size: 24, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                                if state.target.isEmpty && state.context.isEmpty {
+                                    Button("试用例句 · bank") { state.prepareExample() }
+                                        .buttonStyle(.link).accessibilityIdentifier("home-example")
+                                }
                             }.padding(.top, 30)
                         }
                         searchInput
@@ -77,19 +78,14 @@ struct MainWindowView: View {
                             LookupResultView(phase: coordinator.manual, cloud: coordinator.manualCloud,
                                 showsCloudControls: !coordinator.primaryIsCloud, primaryLabel: coordinator.primaryLabel,
                                 showsAdditionalMeanings: !coordinator.primaryIsCloud,
-                                onChangeTask: { request, task in state.mode = task == .dictionary ? .dictionary : .translation; coordinator.submit(request.withTask(task), to: .manual) })
+                                onChangeTask: { request, task in state.mode = task == .dictionary ? .dictionary : .translation; state.submit(request.withTask(task), service: serviceSettings) })
                             if case .finished(_, .failure) = coordinator.manual {
                                 Button("打开查词服务设置", action: onSetup).font(.system(size: 12))
                             }
-                        } else {
-                            VStack(alignment: .leading, spacing: 12) {
-                                Divider()
-                                Label("选中英文，按 ⌥D 查词或翻译。", systemImage: "text.cursor")
-                                if serviceSettings.usesOfflineDictionary {
-                                    Button("启用 AI 语境释义与句段翻译…", action: onSetup)
-                                        .accessibilityIdentifier("setup-lookup-service")
-                                } else { Text("也可以直接输入句段，按 ⌘Return 提交。") }
-                            }.font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary).padding(.top, 18)
+                            if let result = coordinator.manual.result, result.hasReadingAnswer {
+                                Button("在 Readest 中选中英文，按 ⌥D · 查看接入步骤", action: onReadingGuide)
+                                    .buttonStyle(.link)
+                            }
                         }
                     }
                     .padding(28).frame(minWidth: 0, maxWidth: 720, alignment: .leading).frame(maxWidth: .infinity)
@@ -98,6 +94,28 @@ struct MainWindowView: View {
         }
         .frame(minWidth: 640, minHeight: 520)
         .background(DictionaryStyle.paper).foregroundStyle(DictionaryStyle.ink).tint(DictionaryStyle.accent)
+        .sheet(isPresented: Binding(get: { state.pendingSetup != nil }, set: { if !$0 { state.dismissSetup() } })) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("选择本次查询使用的服务").font(.headline)
+                    Spacer()
+                    Button("取消") { state.dismissSetup() }.keyboardShortcut(.cancelAction)
+                }
+                if let request = state.pendingSetup {
+                    Text(request.target).font(.title3).lineLimit(2)
+                    if let sentence = request.context { Text(sentence).lineLimit(3) }
+                }
+                Divider()
+                if let local, let cloud {
+                    ScrollView {
+                        LookupServiceSettingsView(settings: serviceSettings, cloud: cloud, local: local, section: $setupSection) {
+                            state.continueQuery(using: serviceSettings)
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }.padding(20).frame(width: 520, height: 440)
+                .onAppear { setupSection = serviceSettings.selected == .deepSeek ? .cloud : .service }
+        }
         .onAppear {
             readiness.refresh()
             if !state.context.isEmpty { presentation.contextExpanded = true }
@@ -110,35 +128,44 @@ struct MainWindowView: View {
 
     private var searchInput: some View {
         VStack(alignment: .leading, spacing: 12) {
+            Picker("处理方式", selection: $state.mode) {
+                Text("自动").tag(LookupMode.automatic)
+                Text("结合原句查词").tag(LookupMode.dictionary)
+                Text("翻译整句").tag(LookupMode.translation)
+            }.pickerStyle(.segmented).accessibilityIdentifier("lookup-mode")
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(DictionaryStyle.secondary)
                 LookupTextEditor(text: $state.target, label: "输入英文单词、短语或句子",
-                                 placeholder: "输入英文单词、短语或句子", centersFirstLine: true,
-                                 onSubmit: { state.submit() })
+                                 placeholder: state.mode == .translation ? "粘贴要翻译的英文句子" : state.mode == .dictionary ? "输入要查的单词" : "输入英文单词、短语或句子", centersFirstLine: true,
+                                 onSubmit: { state.submit(service: serviceSettings) })
                     .frame(height: 46)
-                Button(state.effectiveTask.label) { state.submit() }.disabled(!state.canSubmit)
+                Button(state.effectiveTask.label) { state.submit(service: serviceSettings) }.disabled(!state.canSubmit)
                     .buttonStyle(.borderedProminent).controlSize(.large)
             }.padding(.horizontal, 12).padding(.vertical, 4)
                 .background(DictionaryStyle.surface, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(DictionaryStyle.line))
-            Picker("处理方式", selection: $state.mode) {
-                ForEach(LookupMode.allCases, id: \.self) { Text($0.label).tag($0) }
-            }.pickerStyle(.segmented).frame(width: 210).accessibilityIdentifier("lookup-mode")
-            if state.effectiveTask == .dictionary && !serviceSettings.usesOfflineDictionary {
-            DisclosureGroup("添加语境 · 可选", isExpanded: $presentation.contextExpanded) {
-                LookupTextEditor(text: $state.context, label: "包含这个词的英文语境",
-                                 placeholder: "粘贴包含这个词的英文句子…", onSubmit: { state.submit() })
-                    .frame(height: 84).padding(6)
-                    .background(DictionaryStyle.surface, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(DictionaryStyle.line))
-                    .padding(.top, 8)
-            }.font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
+            if state.effectiveTask == .dictionary {
+                if state.mode == .dictionary {
+                    Text("英文原句").font(.caption)
+                    contextInput
+                } else {
+                    DisclosureGroup("添加语境 · 可选", isExpanded: $presentation.contextExpanded) { contextInput }
+                        .font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
+                }
             }
             if let message = state.validationMessage {
                 Text(message).font(.system(size: 12)).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
+    private var contextInput: some View {
+        LookupTextEditor(text: $state.context, label: "包含这个词的英文语境",
+                         placeholder: "粘贴包含这个词的英文句子…", onSubmit: { state.submit(service: serviceSettings) })
+            .frame(height: 64).padding(6)
+            .background(DictionaryStyle.surface, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(DictionaryStyle.line))
+    }
+
 }
 
 @MainActor

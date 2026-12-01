@@ -16,8 +16,8 @@ struct LocalModelSettingsTests {
         settings.selectedModel = model
         #expect(settings.configuration.model == LocalModelConfiguration.defaultModel && saved == nil)
         #expect(settings.saveSelection())
-        #expect(saved == model && settings.restartRequired)
-        #expect(settings.configuration.model == LocalModelConfiguration.defaultModel)
+        #expect(saved == model && settings.status == .available)
+        #expect(settings.configuration.model == model)
     }
 
     @Test func configurationPreservesExplicitLaunchOverridesAndIgnoresInvalidSavedNames() {
@@ -32,7 +32,7 @@ struct LocalModelSettingsTests {
         #expect(LocalModelConfiguration(environment: ["DICTIONARY_PROVIDER": "unknown"], savedModel: nil).isActive)
     }
 
-    @Test func openingSettingsDoesNotCheckOrPersistAndSavingOnlyAffectsNextLaunch() async {
+    @Test func openingSettingsDoesNotCheckAndSavingImmediatelyAppliesAnInstalledModel() async {
         let probe = ModelProbeFixture()
         var saved: String?
         let settings = LocalModelSettings(configuration: .init(environment: [:], savedModel: nil),
@@ -46,8 +46,7 @@ struct LocalModelSettingsTests {
         settings.selectedModel = "other:small"
         #expect(settings.saveSelection())
         #expect(saved == "other:small")
-        #expect(settings.configuration.model == "qwen2.5:7b")
-        #expect(settings.restartRequired)
+        #expect(settings.configuration.model == "other:small")
         #expect(LocalModelConfiguration(environment: [:], savedModel: saved).model == "other:small")
         #expect(await probe.calls == 1) // Saving does not probe, load or translate.
         settings.selectedModel = "invented:not-installed"

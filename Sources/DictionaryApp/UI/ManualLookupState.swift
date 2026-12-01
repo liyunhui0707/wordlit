@@ -8,23 +8,47 @@ final class ManualLookupState: ObservableObject {
     @Published var mode: LookupMode = .automatic
     var effectiveTask: LookupTask { mode.task ?? LookupTask.inferred(from: target) }
     @Published private(set) var validationMessage: String?
+    @Published private(set) var pendingSetup: LookupRequest?
     let coordinator: LookupCoordinator
 
     init(coordinator: LookupCoordinator) { self.coordinator = coordinator }
     var canSubmit: Bool { !target.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     @discardableResult
-    func submit() -> LookupOperation? {
+    func submit(service: LookupServiceSettings? = nil) -> LookupOperation? {
         do {
-            let base = try LookupRequest.manual(target: target, context: context)
+            let base = try LookupRequest.manual(target: target, context: effectiveTask == .translation ? "" : context)
             let request = mode.task.map(base.withTask) ?? base
             validationMessage = nil
-            return coordinator.submit(request, to: .manual)
+            if mode == .dictionary && request.context == nil {
+                validationMessage = "请粘贴包含这个词的英文原句，或选择自动查词。"
+                return nil
+            }
+            return submit(request, service: service)
         } catch {
             validationMessage = error.localizedDescription
             return nil
         }
     }
+
+    @discardableResult
+    func submit(_ request: LookupRequest, service: LookupServiceSettings?) -> LookupOperation? {
+        if let service, (service.needsSetup || service.usesOfflineDictionary),
+           (request.context != nil || request.task == .translation || !service.usesOfflineDictionary) {
+            pendingSetup = request
+            return nil
+        }
+        return coordinator.submit(request, to: .manual)
+    }
+
+    @discardableResult
+    func continueQuery(using service: LookupServiceSettings) -> LookupOperation? {
+        guard let request = pendingSetup, !service.usesOfflineDictionary, !service.needsSetup else { return nil }
+        pendingSetup = nil
+        return coordinator.submit(request, to: .manual)
+    }
+
+    func dismissSetup() { pendingSetup = nil }
 
     /// Preparing a sample is separate from submitting it, especially for paid providers.
     @discardableResult
@@ -34,6 +58,7 @@ final class ManualLookupState: ObservableObject {
                 "已保留现有输入。需要填入样例时，请先手动清空单词和语境。"
             return false
         }
+        mode = .dictionary
         target = "bank"
         context = "They walked along the bank of the river."
         validationMessage = nil
@@ -41,5 +66,5 @@ final class ManualLookupState: ObservableObject {
     }
 
     func cancel() { coordinator.cancel(.manual) }
-    func close() { coordinator.closeManual() }
+    func close() { dismissSetup(); coordinator.closeManual() }
 }

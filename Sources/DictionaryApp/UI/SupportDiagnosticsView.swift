@@ -28,7 +28,6 @@ struct SupportDiagnosticsView: View {
                 Text("当前：\(service.label)")
                 if service.selected == .local && !service.isManaged {
                     Text("上次检查：\(local.statusMessage)")
-                    if local.restartRequired { Text("模型选择需重新打开 App 后生效。") }
                     HStack {
                         Button("检查本地服务与模型") { Task { await local.check() } }.disabled(local.isChecking)
                         Button("本地模型设置", action: onLocal)

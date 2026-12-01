@@ -188,7 +188,7 @@ final class SupportDiagnostics: ObservableObject {
             }
         }
         return Report(appVersion: validVersion, service: provider, permission: permission, localModelCheck: model,
-            modelRestartRequired: provider == .local && local.restartRequired, listener: listener,
+            modelRestartRequired: false, listener: listener,
             authenticatedCheckSeen: authenticatedCheckSeen, extensionLookupSeen: extensionLookupSeen,
             nativeHotkeyRegistration: nativeHotkeyRegistration, manual: manual, reading: selection)
     }

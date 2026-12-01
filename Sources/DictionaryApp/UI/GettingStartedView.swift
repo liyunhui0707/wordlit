@@ -38,7 +38,6 @@ struct GettingStartedView: View {
                     Spacer()
                     Button("检查连接") { Task { await local.check() } }.disabled(local.isChecking)
                 }
-                if local.restartRequired { Text("模型已更改，正常重开 Wordlit 后生效。").font(.caption) }
             }
             Divider()
             Picker("阅读软件", selection: $readingRoute) {
