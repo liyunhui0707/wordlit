@@ -37,7 +37,7 @@ struct LookupResultView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let onChangeTask, let request = switchableRequest {
+            if !isReadingPopup, let onChangeTask, let request = switchableRequest {
                 LookupTaskSwitch(request: request) { onChangeTask(request, $0) }
             }
             switch displayedPhase {
@@ -83,17 +83,49 @@ struct LookupResultView: View {
                     Text("已取消查词").font(.system(size: 13)).foregroundStyle(DictionaryStyle.secondary)
                 }
             }
-            if showsCloudControls, cloud.isConfigured, cloud.offer != nil {
-                Divider()
-                CloudAssistanceView(state: cloud, originalLabel: primaryLabel ?? "原始 AI")
+            if isReadingPopup {
+                if !cloudIsIdle { cloudControls }
+                DisclosureGroup("更多操作与参考") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let onChangeTask, let request = switchableRequest {
+                            Button("改为翻译") { onChangeTask(request, .translation) }
+                                .buttonStyle(.borderless).accessibilityIdentifier("switch-lookup-task")
+                        }
+                        if cloudIsIdle { cloudControls }
+                        referenceAndPreview
+                    }.padding(.top, 6)
+                }
+                .font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
+                .id(cloud.offer?.id)
+            } else {
+                cloudControls
+                referenceAndPreview
             }
-            if cloud.isConfigured, let offer = cloud.offer { CloudInputPreview(request: offer.request).id(offer.id) }
-            // Request identity and source safety remain independent of the selected AI answer.
-            if let target = referenceTarget { EnglishDictionaryReferenceView(target: target).id(target) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .foregroundStyle(DictionaryStyle.ink).tint(DictionaryStyle.accent)
         .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var isReadingPopup: Bool {
+        layout == .popup && displayedPhase.result?.request.task == .dictionary
+    }
+
+    private var cloudIsIdle: Bool {
+        if case .idle = cloud.phase { return true }
+        return false
+    }
+
+    @ViewBuilder private var cloudControls: some View {
+        if showsCloudControls, cloud.isConfigured, cloud.offer != nil {
+            Divider()
+            CloudAssistanceView(state: cloud, originalLabel: primaryLabel ?? "原始 AI")
+        }
+    }
+
+    @ViewBuilder private var referenceAndPreview: some View {
+        if cloud.isConfigured, let offer = cloud.offer { CloudInputPreview(request: offer.request).id(offer.id) }
+        if let target = referenceTarget { EnglishDictionaryReferenceView(target: target).id(target) }
     }
 
     private var referenceTarget: String? {
@@ -137,7 +169,7 @@ struct LookupResultView: View {
                         DisclosureGroup("查看 AI 原始回答") { Text(original).font(.system(size: 13)) }
                             .font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
                     }
-                    if hasMeaning, let notice = presentation.notice {
+                    if hasMeaning, let notice = presentation.notice, layout != .popup || presentation.sentence == nil {
                         Text(notice).font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary).padding(.top, 3)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -145,6 +177,7 @@ struct LookupResultView: View {
             if let sentence = presentation.sentence, let label = presentation.sentenceLabel {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(DictionaryStyle.secondary)
+                        .help(presentation.notice ?? label)
                     Text(sentence).font(.system(size: layout == .popup ? 15 : 18, design: .serif)).lineSpacing(3)
                     if let translated = presentation.sentenceTranslation {
                         Divider()
@@ -153,6 +186,8 @@ struct LookupResultView: View {
                             Text(translated).font(.system(size: 13)).lineSpacing(3)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
+                    } else {
+                        Text("暂未获得整句译文").font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
                     .background(DictionaryStyle.surface, in: RoundedRectangle(cornerRadius: 9))

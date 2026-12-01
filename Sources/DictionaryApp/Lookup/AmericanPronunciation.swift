@@ -23,9 +23,17 @@ final class AmericanPronunciation {
         return Bundle.module.url(forResource: "cmudict", withExtension: "dict", subdirectory: "Pronunciation")
     }
 
-    func lookup(_ raw: String) -> [String] {
-        let word = raw.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+    /// EPUB renderers can insert discretionary breaks inside an otherwise ordinary word.
+    static func spokenSpelling(_ raw: String) -> String {
+        raw.replacingOccurrences(of: "\u{00AD}", with: "")
+            .replacingOccurrences(of: "\u{200B}", with: "")
+            .replacingOccurrences(of: "\u{2060}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "’", with: "'")
+    }
+
+    func lookup(_ raw: String) -> [String] {
+        let word = Self.spokenSpelling(raw).lowercased()
         if let cached = cache.object(forKey: word as NSString) as? [String] { return cached }
         guard let dictionary, word.range(of: "^[a-z]+(?:['-][a-z]+)*$", options: .regularExpression) != nil else { return [] }
 
@@ -52,7 +60,17 @@ final class AmericanPronunciation {
         return readings
     }
 
-    static func ipa(_ phones: [String]) -> String? {
+    static func ipa(_ input: [String]) -> String? {
+        // Before another vowel, write unstressed ER as schwa plus onset R so
+        // the next syllable's stress precedes the consonant (e.g. -teristic).
+        var phones: [String] = []
+        for (index, phone) in input.enumerated() {
+            if phone == "ER0", index + 1 < input.count, input[index + 1].last?.isNumber == true {
+                phones.append(contentsOf: ["AH0", "R"])
+            } else {
+                phones.append(phone)
+            }
+        }
         let symbols = ["AA":"ɑ", "AE":"æ", "AH":"ʌ", "AO":"ɔ", "AW":"aʊ", "AY":"aɪ", "B":"b", "CH":"tʃ", "D":"d", "DH":"ð", "EH":"ɛ", "ER":"ɝ", "EY":"eɪ", "F":"f", "G":"ɡ", "HH":"h", "IH":"ɪ", "IY":"i", "JH":"dʒ", "K":"k", "L":"l", "M":"m", "N":"n", "NG":"ŋ", "OW":"oʊ", "OY":"ɔɪ", "P":"p", "R":"ɹ", "S":"s", "SH":"ʃ", "T":"t", "TH":"θ", "UH":"ʊ", "UW":"u", "V":"v", "W":"w", "Y":"j", "Z":"z", "ZH":"ʒ"]
         let onsets: Set<String> = ["P R","P L","B R","B L","T R","D R","K R","K L","G R","G L","F R","F L","TH R","SH R","S P","S T","S K","S M","S N","S L","S W","T W","D W","K W","G W","S P R","S P L","S T R","S K R","S K W"]
         var values: [String] = [], stress: [Int: String] = [:], previousVowel: Int?

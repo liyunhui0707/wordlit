@@ -29,7 +29,8 @@ enum PromptBuilder {
 
         Hard rules:
         - meaning_in_context translates ONLY TARGET. If TARGET is one word, meaning_in_context is one word or short phrase. Never a full sentence.
-        - example_translation translates ONLY SENTENCE.
+        - For a supplied sentence, determine TARGET's part of speech from its use there. Keep the meaning of the selected word itself: a nearby modifier can narrow a noun's meaning but cannot replace it. For example, in "a patient listener", listener means 听者; patient contributes 耐心的.
+        - example_translation translates ONLY SENTENCE. Translate it in full, preserving each clause, relationship, permission and negation.
         - Never echo TARGET verbatim. Every string field must be written in \(targetLanguage).
         - Use null (not "" or "N/A") for unavailable fields.
 

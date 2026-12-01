@@ -55,7 +55,24 @@ final class OllamaProvider: TranslationProvider {
     }
 
     func translate(target: String, context: String, containingSentence: String?, targetLanguage: String) async throws -> Translation {
-        try await perform(target: target, context: context, containingSentence: containingSentence, targetLanguage: targetLanguage, textTask: false)
+        var answer = try await perform(target: target, context: context, containingSentence: containingSentence,
+                                       targetLanguage: targetLanguage, textTask: false)
+        guard Translation.displayText(answer.exampleTranslation) == nil,
+              let sentence = containingSentence?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !sentence.isEmpty, sentence != target else { return answer }
+
+        // Some models omit the optional field even when they return a useful gloss.
+        // Complete only the supplied sentence once, using the same Ollama model.
+        try Task.checkCancellation()
+        do {
+            answer.exampleTranslation = try await translateText(sentence, targetLanguage: targetLanguage).translatedText
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // A failed supplementary translation must not discard the word lookup.
+        }
+        try Task.checkCancellation()
+        return answer
     }
 
     private func perform(

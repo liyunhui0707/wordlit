@@ -27,7 +27,11 @@ The original dictionary, full copyright/license and source hashes are bundled in
 `Sources/DictionaryApp/Resources/Pronunciation/`. ARPAbet is converted by the app to
 broad American IPA. Multiple readings retain upstream order and are not ranked
 by contextual relevance. This is a pronunciation reference, not a guarantee of
-all pronunciations or a learner-dictionary transcription. Recorded audio is not
-included. Playback uses installed Apple US-English system synthesis voices.
+all pronunciations or a learner-dictionary transcription. Offline playback uses installed Apple US-English system synthesis voices.
 
 Source: https://github.com/cmusphinx/cmudict
+
+Optional US word recordings are streamed on request from Wikimedia Commons. The link shown after playback leads to the individual file’s contributors, attribution and license. Audio files are not bundled with Wordlit.
+
+The optional local Heart pack uses Kokoro v1 with the af_heart voice and Misaki US pronunciation data and inflection rules. Words outside the lexicon can use Misaki's eSpeak NG phonemizer locally. The model and separate pack dependencies retain their upstream licenses.
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) · [Misaki](https://github.com/hexgrad/misaki) · [eSpeak NG](https://github.com/espeak-ng/espeak-ng)

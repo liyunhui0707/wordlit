@@ -4,7 +4,7 @@ struct Translation: Codable, Sendable {
     let meaningInContext: String
     let literalGloss: String?
     let partOfSpeech: String?
-    let exampleTranslation: String?
+    var exampleTranslation: String?
     let alternatives: [String]?
     let textTranslation: TextTranslation?
 

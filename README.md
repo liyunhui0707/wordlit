@@ -12,7 +12,7 @@ Wordlit 是一款原生 macOS 英汉查词工具。在阅读时选中英文，�
 结合可获取的原句和段落查看中文释义。0.10.0 新增句段完整翻译、
 美式音标参考与点击朗读；主窗口和选词浮窗使用相同任务分流，可手动切换查词／翻译。
 
-下载以 Releases 实际版本为准。功能、质量边界和安装核对范围见 [0.11.2 版本说明](docs/releases/0.11.2.md)。
+下载以 Releases 实际版本为准。功能、质量边界和安装核对范围见 [0.11.3 版本说明](docs/releases/0.11.3.md)。
 
 [官网](https://dictionary-macos-liyunhui.outerepoch3.chatgpt.site) ·
 [版本与下载](https://github.com/liyunhui0707/wordlit/releases) ·
@@ -26,7 +26,7 @@ Wordlit 是一款原生 macOS 英汉查词工具。在阅读时选中英文，�
 - Books 可选本地屏幕语境，默认关闭。识别预览可编辑或仅查单词；可靠语境自动交给本地／云端服务需分别明确开启，两项均默认关闭。
 - 可选择 DeepSeek 云端或 Ollama 本地作为主查词服务；本地模式也可主动询问 DeepSeek。
 - 内置 Open English Wordnet 英文词典参考及常见词形查询。
-- CMUdict 美式音标参考和本机 Apple 美式合成发音；未收录词不编造音标，多读音可选择，不含真人录音。
+- CMUdict 美式音标参考和本机 Apple 美式合成发音；未收录词不编造音标，多读音可选择。可开启单词美式真人录音优先，缺少对应词形的录音时使用本机语音。已安装 Kokoro Heart 语音包时，可在“朗读声音”选择 Heart，离线朗读所选单词和英文句段；罕见词按拼写推断，播放失败会显示提示。
 - Chromium 浏览器扩展、Safari 选词路径与 Obsidian 桌面插件。
 - 浅色和深色外观跟随 macOS；主动检查公开版本并前往下载页更新。
 
@@ -38,7 +38,7 @@ AI 释义用于辅助理解，可能出现错误。参考词典与 AI 结果分�
 
 ## 安装与开始使用
 
-安装包与最新正式版本以 [GitHub Releases](https://github.com/liyunhui0707/wordlit/releases/latest) 为准。[0.11.2 版本说明](docs/releases/0.11.2.md)列出本版改进、安装核对及已知限制。
+安装包与最新正式版本以 [GitHub Releases](https://github.com/liyunhui0707/wordlit/releases/latest) 为准。[0.11.3 版本说明](docs/releases/0.11.3.md)列出本版改进、安装核对及已知限制。
 
 系统要求为 **macOS 14 或更新版本**。下载时请选择与你的芯片架构相符的安装包。
 正式应用安装包以 Releases 实际列出的资产为准；没有安装包时可按下方步骤从源码构建。
