@@ -105,7 +105,7 @@ enum ReadingSampleResource {
     }
 
     static func packaged(in resources: URL) -> URL? {
-        inBundle(resources.appendingPathComponent("DictionaryApp_DictionaryApp.bundle"))
+        inBundle(resources.appendingPathComponent(EnglishDictionary.bundleName))
     }
 
     private static func inBundle(_ bundle: URL) -> URL? {

@@ -134,6 +134,8 @@ final class SupportDiagnostics: ObservableObject {
             if request.task == .translation {
                 let valid = Translation.displayText(result.translation.textTranslation?.translatedText) != nil
                 set(.init(state: valid ? .translationReceived : .noMeaning, issue: valid ? nil : .noMeaning), channel)
+            } else if result.translation.dictionaryHeadword != nil {
+                set(.init(state: .responseReceived, issue: nil), channel)
             } else if AIMeaningPresentation(target: request.target, answer: result.translation.meaningInContext).notice != nil {
                 set(.init(state: .noMeaning, issue: .noMeaning), channel)
             } else {
