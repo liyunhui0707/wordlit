@@ -24,3 +24,5 @@ jobs:
         run: node --test Tests/QA/*.test.cjs Tests/Extensions/*.test.cjs
       - name: Release compile
         run: swift build -c release
+      - name: First launch and lookup in the packaged app
+        run: node Tests/QA/packaged-first-use.mjs

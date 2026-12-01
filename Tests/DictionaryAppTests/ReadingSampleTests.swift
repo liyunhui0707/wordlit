@@ -31,7 +31,7 @@ import Testing
     func packagedSampleUsesOnlyItsInstalledBundleAndSupportsBothLayouts(layout: String) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         #expect(ReadingSampleResource.packaged(in: root) == nil)
-        let resources = root.appendingPathComponent("DictionaryApp_DictionaryApp.bundle").appendingPathComponent(layout)
+        let resources = root.appendingPathComponent("Wordlit_DictionaryApp.bundle").appendingPathComponent(layout)
         try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
         let sample = resources.appendingPathComponent("ReadingSample.html")
         try Data("synthetic".utf8).write(to: sample)

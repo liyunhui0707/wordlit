@@ -70,6 +70,14 @@ struct LookupResultView: View {
                     if request.task == .translation {
                         TextTranslationResultView(request: request, translation: result.translation.textTranslation,
                             providerLabel: cloud.showsCloudAnswer(for: phase) ? "DeepSeek AI" : primaryLabel ?? "AI")
+                    } else if let headword = result.translation.dictionaryHeadword {
+                        Text(request.target).font(DictionaryStyle.wordFont(compact: layout == .popup))
+                        PronunciationView(word: request.target).id(request.target)
+                        Text(headword.lowercased() == request.target.lowercased() ? "基础释义 · 离线英汉词典" : "基础释义 · 可能的原形 \(headword)")
+                            .font(.caption).foregroundStyle(DictionaryStyle.secondary)
+                        Text(result.translation.meaningInContext).font(.title3)
+                        Link("FreeDict / WikDict · CC BY-SA 3.0", destination: URL(string: "https://freedict.org/downloads/")!)
+                            .font(.caption)
                     } else { resultContent(request, translation: result.translation) }
                 case .failure(let message, _):
                     inputSummary(request)

@@ -24,11 +24,11 @@ struct GettingStartedView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("开始使用").font(.system(size: 18, weight: .semibold))
-            Text("选中英文，按 ⌥D。单词查看语境释义，句段查看完整译文。")
+            Text("在主窗口输入英文单词即可离线查词。启用 AI 后可查看语境释义和句段译文。")
                 .font(.system(size: 13))
             HStack {
-                Label(service.needsSetup ? "先配置翻译服务" : service.label,
-                      systemImage: service.needsSetup ? "exclamationmark.circle" : "checkmark.circle")
+                Label(service.usesOfflineDictionary ? OfflineChineseDictionary.label : service.label,
+                      systemImage: service.needsSetup && !service.usesOfflineDictionary ? "exclamationmark.circle" : "checkmark.circle")
                 Spacer()
                 Button(service.needsSetup ? "设置服务" : "更改", action: onService)
             }

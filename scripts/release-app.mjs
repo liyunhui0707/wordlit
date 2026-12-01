@@ -67,6 +67,11 @@ function main() {
   const architecture=run('/usr/bin/lipo',['-archs',path.join(app,'Contents/MacOS/DictionaryApp')]).trim();
   if(architecture!==arch) throw Error('Built architecture mismatch');
   const files=auditPublicApp(app);
+  for (const name of ['freedict-eng-zho.json.gz','FreeDict-NOTICE.txt','FreeDict-LICENSE.txt']) {
+    const sourceFile = path.join(source,'Sources/DictionaryApp/Resources/EnglishDictionary',name);
+    const packaged = files.find(file => file.path.endsWith('/EnglishDictionary/'+name));
+    if (packaged?.sha256 !== hash(fs.readFileSync(sourceFile))) throw Error('Missing or altered bilingual dictionary resource: '+name);
+  }
   const stem='Wordlit-'+version+'-macOS-'+arch;
   const zip=path.join(out,stem+'.zip'), dmg=path.join(out,stem+'.dmg');
   run('/usr/bin/ditto',['-c','-k','--sequesterRsrc','--keepParent',app,zip]);

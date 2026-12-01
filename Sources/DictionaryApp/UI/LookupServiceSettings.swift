@@ -2,8 +2,8 @@ import Foundation
 import Combine
 
 enum LookupService: String, CaseIterable, Sendable {
-    case local, deepSeek
-    var label: String { self == .local ? "Ollama 本地" : "DeepSeek 云端" }
+    case offline, local, deepSeek
+    var label: String { switch self { case .offline: OfflineChineseDictionary.label; case .local: "Ollama 本地"; case .deepSeek: "DeepSeek 云端" } }
 }
 
 /// Choosing cloud is separate from merely saving a key for optional assistance.
@@ -23,8 +23,9 @@ final class LookupServiceSettings: ObservableObject {
         self.isManaged = isManaged; self.persist = persist; self.changed = changed
     }
 
+    var usesOfflineDictionary: Bool { !isManaged && (selected == nil || selected == .offline) }
     var needsSetup: Bool { !isManaged && (selected == nil || selected == .deepSeek && !cloudAvailable) }
-    var label: String { isManaged ? "启动指定服务" : selected?.label ?? "尚未选择查词方式" }
+    var label: String { isManaged ? "启动指定服务" : selected?.label ?? OfflineChineseDictionary.label }
 
     @discardableResult
     func choose(_ service: LookupService, cloudConsent: Bool = false) -> Bool {
