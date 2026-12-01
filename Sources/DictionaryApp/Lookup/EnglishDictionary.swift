@@ -30,17 +30,21 @@ actor EnglishDictionary {
     static let shared = EnglishDictionary(resourceURL: bundledResourceURL)
     static let bundleName = "Wordlit_DictionaryApp.bundle"
     static var bundledResourceURL: URL? {
-        if Bundle.main.bundleURL.pathExtension == "app" {
-            // Installed apps must never fall back to SwiftPM's absolute build-directory path.
-            return Bundle.main.resourceURL.flatMap { packagedResource(in: $0) }
-        }
-        return Bundle.module.url(forResource: "oewn-2025.json", withExtension: "gz", subdirectory: "EnglishDictionary")
+        bundledURL(named: "oewn-2025.json.gz")
     }
 
-    static func packagedResource(in resources: URL) -> URL? {
+    static func bundledURL(named filename: String) -> URL? {
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            // Installed apps must never fall back to SwiftPM's absolute build-directory path.
+            return Bundle.main.resourceURL.flatMap { packagedResource(in: $0, filename: filename) }
+        }
+        return Bundle.module.url(forResource: filename, withExtension: nil, subdirectory: "EnglishDictionary")
+    }
+
+    static func packagedResource(in resources: URL, filename: String = "oewn-2025.json.gz") -> URL? {
         let bundle = resources.appendingPathComponent(bundleName)
         // SwiftPM's native and Xcode build systems use flat and Contents-style bundles.
-        return ["Contents/Resources/EnglishDictionary/oewn-2025.json.gz", "EnglishDictionary/oewn-2025.json.gz"]
+        return ["Contents/Resources/EnglishDictionary/\(filename)", "EnglishDictionary/\(filename)"]
             .map { bundle.appendingPathComponent($0) }
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }

@@ -146,7 +146,7 @@ final class SupportDiagnostics: ObservableObject {
     }
 
     struct Report: Encodable {
-        enum Service: String, Encodable { case unconfigured, local, cloud, managed }
+        enum Service: String, Encodable { case unconfigured, offline, local, cloud, managed }
         enum Permission: String, Encodable { case unchecked, required, granted }
         enum ModelCheck: String, Encodable { case unchecked, available, missingModel, unavailable, timedOut, invalidResponse, notApplicable }
         let schema = 1
@@ -172,7 +172,7 @@ final class SupportDiagnostics: ObservableObject {
         let validVersion = version.flatMap { $0.range(of: "^[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}$", options: .regularExpression) != nil ? $0 : nil } ?? "unknown"
         let permission: Report.Permission
         switch readiness.permission { case .unchecked: permission = .unchecked; case .required: permission = .required; case .granted: permission = .granted }
-        let provider: Report.Service = service.isManaged ? .managed : service.needsSetup ? .unconfigured : service.selected == .local ? .local : .cloud
+        let provider: Report.Service = service.isManaged ? .managed : service.usesOfflineDictionary ? .offline : service.needsSetup ? .unconfigured : service.selected == .local ? .local : .cloud
         let model: Report.ModelCheck
         if provider != .local { model = .notApplicable }
         else {

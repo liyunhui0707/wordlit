@@ -1,0 +1,8 @@
+English–Chinese FreeDict + WikDict, edition 2025.11.23, published by Karl Bartel.
+Source: https://download.freedict.org/dictionaries/eng-zho/2025.11.23/
+WikDict (https://www.wikdict.com/) generated the dictionary from Wiktionary
+contributors (https://www.wiktionary.org/) via DBnary (https://kaiko.getalp.org/).
+Wordlit extracted headwords and Chinese translations, filtered empty and affix
+entries and deduplicated them into a compressed JSON index. This adapted data
+is licensed under Creative Commons Attribution-ShareAlike 3.0 Unported:
+https://creativecommons.org/licenses/by-sa/3.0/ (see FreeDict-LICENSE.txt).

@@ -2,6 +2,16 @@
 
 The application code is licensed under MIT. This does not relicense third-party resources.
 
+## FreeDict / WikDict English–Chinese, 2025.11.23
+
+The offline bilingual index contains 24,809 headwords with Chinese translations.
+WikDict, maintained by Karl Bartel, generated the source from Wiktionary contributors
+via DBnary. Wordlit filters and deduplicates translations and stores them in compressed
+JSON. This adaptation is distributed under CC BY-SA 3.0 Unported. Attribution and
+the upstream license accompany the index in the app as FreeDict-NOTICE.txt and
+FreeDict-LICENSE.txt. Rebuild it using `scripts/prepare-freedict.py` with the
+[upstream source archive](https://download.freedict.org/dictionaries/eng-zho/2025.11.23/).
+
 ## Open English Wordnet, 2025 edition
 
 The bundled English reference extract is derived from Open English Wordnet 2025.

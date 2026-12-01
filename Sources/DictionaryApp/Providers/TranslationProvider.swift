@@ -8,6 +8,9 @@ struct Translation: Codable, Sendable {
     let alternatives: [String]?
     let textTranslation: TextTranslation?
 
+    // Only the bundled provider sets this. Model JSON cannot claim dictionary provenance.
+    var dictionaryHeadword: String? = nil
+
     init(meaningInContext: String, literalGloss: String?, partOfSpeech: String?, exampleTranslation: String?,
          alternatives: [String]?, textTranslation: TextTranslation? = nil) {
         self.meaningInContext = meaningInContext; self.literalGloss = literalGloss; self.partOfSpeech = partOfSpeech

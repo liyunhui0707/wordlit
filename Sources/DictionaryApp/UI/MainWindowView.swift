@@ -67,23 +67,12 @@ struct MainWindowView: View {
                                     .tracking(2).foregroundStyle(DictionaryStyle.accent)
                                 Text("读懂英文，继续阅读。")
                                     .font(.system(size: 27, weight: .medium)).fixedSize(horizontal: false, vertical: true)
-                                Text("输入单词查看释义，输入句段查看完整译文。")
+                                Text(serviceSettings.usesOfflineDictionary ? "输入英文单词，即可查看离线中文释义。" : "输入单词查看释义，输入句段查看完整译文。")
                                     .font(.system(size: 13)).foregroundStyle(DictionaryStyle.secondary)
                             }.padding(.top, 30)
                         }
-                        if serviceSettings.needsSetup {
-                            DictionaryCard {
-                                Text("先选择一种查词方式").font(.system(size: 17, weight: .medium))
-                                Text("选择 DeepSeek 云端查词，或使用本机 Ollama。")
-                                    .font(.system(size: 13)).foregroundStyle(DictionaryStyle.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Button("设置服务", action: onSetup).buttonStyle(.borderedProminent)
-                                    .accessibilityIdentifier("setup-lookup-service")
-                            }
-                        } else {
-                            searchInput
-                        }
-                        if !isHome && !serviceSettings.needsSetup {
+                        searchInput
+                        if !isHome {
                             Divider()
                             LookupResultView(phase: coordinator.manual, cloud: coordinator.manualCloud,
                                 showsCloudControls: !coordinator.primaryIsCloud, primaryLabel: coordinator.primaryLabel,
@@ -96,7 +85,10 @@ struct MainWindowView: View {
                             VStack(alignment: .leading, spacing: 12) {
                                 Divider()
                                 Label("选中英文，按 ⌥D 查词或翻译。", systemImage: "text.cursor")
-                                Text("也可以直接输入句段，按 ⌘Return 提交。")
+                                if serviceSettings.usesOfflineDictionary {
+                                    Button("启用 AI 语境释义与句段翻译…", action: onSetup)
+                                        .accessibilityIdentifier("setup-lookup-service")
+                                } else { Text("也可以直接输入句段，按 ⌘Return 提交。") }
                             }.font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary).padding(.top, 18)
                         }
                     }
@@ -132,7 +124,7 @@ struct MainWindowView: View {
             Picker("处理方式", selection: $state.mode) {
                 ForEach(LookupMode.allCases, id: \.self) { Text($0.label).tag($0) }
             }.pickerStyle(.segmented).frame(width: 210).accessibilityIdentifier("lookup-mode")
-            if state.effectiveTask == .dictionary {
+            if state.effectiveTask == .dictionary && !serviceSettings.usesOfflineDictionary {
             DisclosureGroup("添加语境 · 可选", isExpanded: $presentation.contextExpanded) {
                 LookupTextEditor(text: $state.context, label: "包含这个词的英文语境",
                                  placeholder: "粘贴包含这个词的英文句子…", onSubmit: { state.submit() })

@@ -161,7 +161,7 @@ struct NativeAppearanceTests {
                 size: NSSize(width: 640, height: 520), scheme: scheme, preview: "first-use-\(suffix)") { view in
                     #expect(view.fittingSize.width <= 640)
                     #expect(view.fittingSize.height <= 520)
-                    #expect(editors(view).isEmpty)
+                    #expect(!editors(view).isEmpty)
                 }
             try await host(DictionarySettingsView(settings: cloud, localSettings: local, section: .service,
                 serviceSettings: settings).frame(width: 580, height: 580), size: NSSize(width: 580, height: 580),

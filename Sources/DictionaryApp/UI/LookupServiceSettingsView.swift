@@ -13,12 +13,15 @@ struct LookupServiceSettingsView: View {
                 Text("本次启动已指定服务。正常重开应用后可在此选择。").font(.system(size: 12))
             } else {
                 HStack {
+                    Button(settings.usesOfflineDictionary ? "✓ 离线词典" : "离线词典") {
+                        settings.choose(.offline); choosingCloud = false
+                    }.disabled(settings.usesOfflineDictionary)
                     Button(settings.selected == .local ? "✓ Ollama 本地" : "Ollama 本地") { settings.choose(.local); choosingCloud = false }
                         .disabled(settings.selected == .local).accessibilityIdentifier("choose-local-service")
                     Button(settings.selected == .deepSeek ? "✓ DeepSeek 云端" : "DeepSeek 云端…") { choosingCloud = true }
                         .disabled(settings.selected == .deepSeek).accessibilityIdentifier("choose-deepseek-service")
                 }
-                Text(settings.selected == .deepSeek ? "查询文字会发送至 DeepSeek，API 按用量收费。" : "本地查询需要已运行的 Ollama 和已安装模型；文字留在本机。")
+                Text(settings.usesOfflineDictionary ? "基础释义保存在本机。选择 AI 服务后可按语境查词、翻译句段。" : settings.selected == .deepSeek ? "查询文字会发送至 DeepSeek，API 按用量收费。" : "本地查询需要已运行的 Ollama 和已安装模型；文字留在本机。")
                     .font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
                 if choosingCloud {
                     Toggle("同意查询时发送所选文字及可用语境至 api.deepseek.com，并承担 API 用量费用。", isOn: $consent)

@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var localSettings = LocalModelSettings(configuration: localConfiguration,
         savedModel: preferences.string(forKey: LocalModelConfiguration.modelPreference),
         persistModel: { [weak self] in self?.preferences.set($0, forKey: LocalModelConfiguration.modelPreference) })
-    private lazy var coordinator = LookupCoordinator(provider: UnconfiguredLookupProvider(cloudDisabled: false), targetLanguage: targetLanguage,
+    private lazy var coordinator = LookupCoordinator(provider: OfflineChineseDictionary.shared, targetLanguage: targetLanguage,
         support: support)
     private lazy var firstLookupProgress = FirstLookupProgress(coordinator: coordinator)
     private lazy var cloudSettings = CloudSettings(store: cloudCredentialStore,
@@ -149,7 +149,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupApplicationMenu()
         setupStatusItem()
         _ = popupController
-        ensureAccessibilityPermission()
         installFocusObserver()
         // Bind the hotkey based on whichever app is currently frontmost.
         refreshHotkeyForFrontmostApp()
@@ -165,11 +164,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let identity = "\(managed)/\(selected?.rawValue ?? "unconfigured")/\(ready)"
         if identity != appliedPrimaryConfiguration {
             let primary: TranslationProvider
-            if !ready { primary = UnconfiguredLookupProvider(cloudDisabled: cloud) }
+            if serviceSettings.usesOfflineDictionary { primary = OfflineChineseDictionary.shared }
+            else if !ready { primary = UnconfiguredLookupProvider(cloudDisabled: cloud) }
             else if cloud { primary = KeychainDeepSeekProvider(store: cloudCredentialStore, purpose: .lookup) }
             else { primary = provider }
             coordinator.configurePrimaryProvider(primary,
-                label: managed ? "Claude" : cloud ? "DeepSeek" : "Ollama", isCloud: managed || cloud)
+                label: serviceSettings.usesOfflineDictionary ? OfflineChineseDictionary.label : managed ? "Claude" : cloud ? "DeepSeek" : "Ollama", isCloud: managed || cloud)
             appliedPrimaryConfiguration = identity
         }
         coordinator.configureCloudProvider(cloud ? nil : configuredCloudProvider)
@@ -361,7 +361,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         copyTokenToClipboard()
     }
 
+    private var requestedSelectionPermission = false
+
     private func ensureAccessibilityPermission() {
+        guard !requestedSelectionPermission else { return }
+        requestedSelectionPermission = true
         let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         // QA records the exact process's trust without requesting a permission change.
         let trusted = diagnostics == nil ? AXIsProcessTrustedWithOptions([key: true] as CFDictionary) : AXIsProcessTrusted()
@@ -371,6 +375,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func performLookup() {
         guard let source = NSWorkspace.shared.frontmostApplication,
               source.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        ensureAccessibilityPermission()
         captureController.start(source: source.localizedName ?? "Selection", sourcePID: source.processIdentifier,
                                 sourceBundleID: source.bundleIdentifier, isSourceCurrent: {
             !source.isTerminated && NSWorkspace.shared.frontmostApplication?.processIdentifier == source.processIdentifier
