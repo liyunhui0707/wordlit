@@ -9,8 +9,8 @@ Wordlit's brand migration follows the [brand and cutover rules](../branding/READ
 Existing Dictionary artifacts remain immutable. Public source, binaries, website
 and both-Mac installation each retain their own verification evidence.
 
-1. The selected patch release is Wordlit **0.11.2**, with Chromium extension **0.2.2**
-   and Obsidian plugin **0.1.1**. Preserve the installed 0.11.1 for rollback. Each
+1. The selected patch release is Wordlit **0.11.3**, with Chromium extension **0.2.2**
+   and Obsidian plugin **0.1.1**. Preserve the installed 0.11.2 for rollback. Each
    future release needs a version decision. Never overwrite published artifacts.
 2. Run `swift test` and `node --test Tests/QA/*.test.cjs Tests/Extensions/*.test.cjs`.
    Optional live model tests require separately authorized data, credentials and
