@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Testing
 @testable import DictionaryApp
@@ -84,14 +85,15 @@ struct PronunciationTests {
         #expect(await loader.requests == 0)
     }
 
-    @MainActor @Test func failedHeartWordReportsErrorAndCancelledWordStaysSilent() async throws {
+    @MainActor @Test(.timeLimit(.minutes(1))) func failedHeartWordReportsErrorAndCancelledWordStaysSilent() async throws {
         let driver = SilentSpeechDriver()
         let playback = SpeechPlayback(driver: driver, heart: FailingHeartVoice())
         playback.useHeart = true
         playback.toggle("necessitated", isWord: true)
-        let deadline = ContinuousClock.now + .seconds(3)
-        while playback.message == nil && ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
+        // The main actor also hosts native window tests. Wait for the published error
+        // even if that actor is busy when synthesis finishes.
+        for await message in playback.$message.values {
+            if message != nil { break }
         }
         #expect(playback.message != nil && playback.playingText == nil)
         #expect(driver.spoken.isEmpty && driver.recordings == 0)
