@@ -74,14 +74,11 @@ struct FirstLookupGuidanceTests {
         #expect(!FirstLookupGuidance.message(state).contains("重新授权"))
     }
 
-    @Test func managedCloudAndPendingRestartDoNotPromptALocalCheckOrAutoRestart() {
+    @Test func managedCloudDoesNotPromptALocalCheck() {
         var state = FirstLookupGuidance.State()
         state.local = false
         #expect(FirstLookupGuidance.resolve(state).action == .example)
         state.needsService = true
         #expect(FirstLookupGuidance.resolve(state).action == .service)
-        state.needsService = false; state.local = true; state.restartRequired = true
-        #expect(FirstLookupGuidance.message(state).contains("启动时的模型"))
-        #expect(FirstLookupGuidance.resolve(state).action == .localModel)
     }
 }

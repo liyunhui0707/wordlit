@@ -42,13 +42,13 @@ final class CloudSettingsWindowController: NSWindowController, NSWindowDelegate 
 
     required init?(coder: NSCoder) { nil }
 
-    func open(section: DictionarySettingsSection = .general) {
+    func open(section: DictionarySettingsSection = .general, readingRoute: ReadingSetupRoute = .browser) {
         let height = min(580, max(240, (window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 660) - 80)
         let host = NSHostingController(rootView:
             DictionarySettingsView(settings: settings, localSettings: localSettings, section: section,
                     readiness: readiness, serviceSettings: serviceSettings, progress: progress, support: support,
                     booksScreenSettings: booksScreenSettings, extensionSetup: extensionSetup,
-                    onCopyExtensionToken: onCopyExtensionToken, onExample: onExample).frame(width: 680, height: height))
+                    readingRoute: readingRoute, onCopyExtensionToken: onCopyExtensionToken, onExample: onExample).frame(width: 680, height: height))
         window?.contentViewController = host
         window?.setContentSize(host.view.fittingSize)
         showWindow(nil)
@@ -165,11 +165,7 @@ struct DictionarySettingsView: View {
 
     private var service: some View {
         VStack(alignment: .leading, spacing: 20) {
-            LookupServiceSettingsView(settings: serviceSettings, cloud: settings)
-            DisclosureGroup("Ollama 配置", isExpanded: Binding(get: { navigation.section == .local },
-                set: { navigation.section = $0 ? .local : .service })) { LocalModelSettingsView(settings: localSettings).padding(.top, 12) }
-            DisclosureGroup("DeepSeek 配置", isExpanded: Binding(get: { navigation.section == .cloud },
-                set: { navigation.section = $0 ? .cloud : .service })) { CloudSettingsView(settings: settings).padding(.top, 12) }
+            LookupServiceSettingsView(settings: serviceSettings, cloud: settings, local: localSettings, section: $navigation.section)
             Divider()
             SpeechSettingsView()
         }
@@ -300,7 +296,7 @@ struct LocalModelSettingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(OllamaProvider.evaluatedReadingModel).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                         Text("本机小规模合成对照中，搭配、存在句和未知标签有所改善；仍有漏译等问题，不保证每次正确。")
-                        Text("需要另行下载约 6.6 GB，运行时还需内存。准备好后检查连接，在已安装列表中选择并保存，重新打开 Wordlit 生效。不会自动下载或更换当前模型。")
+                        Text("需要另行下载约 6.6 GB，运行时还需内存。准备好后检查连接，在已安装列表中选择并保存即可生效。不会自动下载或更换当前模型。")
                         Text("ollama pull \(OllamaProvider.evaluatedReadingModel)")
                             .font(.system(.body, design: .monospaced)).textSelection(.enabled)
                         Link("查看该模型的官方说明", destination: URL(string: "https://ollama.com/library/qwen3.5:9b-q4_K_M")!)
@@ -311,14 +307,14 @@ struct LocalModelSettingsView: View {
                         .font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
                 } else {
                     DictionaryCard {
-                        Text("下次启动使用").font(.system(size: 13, weight: .medium))
+                        Text("已安装模型").font(.system(size: 13, weight: .medium))
                         if !settings.models.isEmpty {
                             Picker("本地模型", selection: $settings.selectedModel) {
                                 Text("选择本地模型").tag("")
                                 ForEach(settings.models, id: \.self) { Text($0).tag($0) }
                             }.disabled(settings.isChecking)
                             HStack {
-                                Text("保存后，重新打开应用生效。")
+                                Text("保存后立即用于新查询。")
                                     .font(.system(size: 11)).foregroundStyle(DictionaryStyle.secondary)
                                 Spacer()
                                 Button("保存选择") { settings.saveSelection() }.disabled(!settings.canSave)
@@ -329,10 +325,6 @@ struct LocalModelSettingsView: View {
                         }
                         Text("已保存：\(settings.savedModel ?? LocalModelConfiguration.defaultModel)")
                             .font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
-                    }
-                    if settings.restartRequired {
-                        Label("重新打开 Wordlit 后使用新模型。当前查询不受影响。", systemImage: "arrow.clockwise")
-                            .font(.system(size: 12)).foregroundStyle(DictionaryStyle.accent)
                     }
                 }
                 DisclosureGroup("连接详情") {

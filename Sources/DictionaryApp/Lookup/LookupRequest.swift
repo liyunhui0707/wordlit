@@ -158,4 +158,10 @@ enum LookupInputError: LocalizedError {
 struct LookupResult {
     let request: LookupRequest
     let translation: Translation
+
+    var hasReadingAnswer: Bool {
+        if request.task == .translation { return Translation.displayText(translation.textTranslation?.translatedText) != nil }
+        return request.context != nil && translation.dictionaryHeadword == nil &&
+            Translation.displayText(translation.meaningInContext) != nil && Translation.displayText(translation.exampleTranslation) != nil
+    }
 }

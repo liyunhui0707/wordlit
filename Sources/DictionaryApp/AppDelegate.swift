@@ -10,7 +10,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let support = SupportDiagnostics()
     private lazy var popupController = PopupController(coordinator: coordinator, diagnostics: diagnostics)
     private let hotkey = GlobalHotkey()
-    private let provider: TranslationProvider
     private let localConfiguration: LocalModelConfiguration
     private let cloudCredentialStore: KeychainCloudCredentialStore
     private let preferences: UserDefaults
@@ -35,7 +34,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         changed: { [weak self] in self?.applyLookupConfiguration() })
     private lazy var localSettings = LocalModelSettings(configuration: localConfiguration,
         savedModel: preferences.string(forKey: LocalModelConfiguration.modelPreference),
-        persistModel: { [weak self] in self?.preferences.set($0, forKey: LocalModelConfiguration.modelPreference) })
+        persistModel: { [weak self] model in
+            self?.preferences.set(model, forKey: LocalModelConfiguration.modelPreference)
+            self?.applyLookupConfiguration()
+        })
     private lazy var coordinator = LookupCoordinator(provider: OfflineChineseDictionary.shared, targetLanguage: targetLanguage,
         support: support)
     private lazy var firstLookupProgress = FirstLookupProgress(coordinator: coordinator)
@@ -55,10 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         onCopyExtensionToken: { [weak self] in self?.copyExtensionToken() ?? false },
         onExample: { [weak self] in self?.prepareExample() })
     private lazy var mainWindowController = MainWindowController(coordinator: coordinator, readiness: readiness,
-        serviceSettings: serviceSettings, onSettings: { [weak self] in self?.openSettings() },
+        serviceSettings: serviceSettings, local: localSettings, cloud: cloudSettings, onSettings: { [weak self] in self?.openSettings() },
         onSetup: { [weak self] in self?.cloudSettingsWindow.open(section: .service) },
         onGettingStarted: { [weak self] in self?.openGettingStarted() },
-        onPermissionSettings: { [weak self] in self?.cloudSettingsWindow.open(section: .reading) })
+        onPermissionSettings: { [weak self] in self?.cloudSettingsWindow.open(section: .reading) },
+        onReadingGuide: { [weak self] in self?.cloudSettingsWindow.open(section: .started, readingRoute: .native) })
     private lazy var captureController = SelectionCaptureController(coordinator: coordinator, diagnostics: diagnostics,
         allowAutomaticScreenContext: { [weak self] in
             guard let self else { return false }
@@ -125,7 +128,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let configuration = LocalModelConfiguration(environment: environment,
             savedModel: preferences.string(forKey: LocalModelConfiguration.modelPreference))
         self.localConfiguration = configuration
-        self.provider = Self.makeProvider(environment: environment, configuration: configuration)
         super.init()
     }
 
@@ -161,13 +163,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let selected = serviceSettings.selected
         let cloud = !managed && selected == .deepSeek
         let ready = managed || !serviceSettings.needsSetup
-        let identity = "\(managed)/\(selected?.rawValue ?? "unconfigured")/\(ready)"
+        let configuration = LocalModelConfiguration(environment: ProcessInfo.processInfo.environment,
+            savedModel: preferences.string(forKey: LocalModelConfiguration.modelPreference))
+        let model = selected == .local || managed ? configuration.model : ""
+        let identity = "\(model)/\(managed)/\(selected?.rawValue ?? "unconfigured")/\(ready)"
         if identity != appliedPrimaryConfiguration {
             let primary: TranslationProvider
             if serviceSettings.usesOfflineDictionary { primary = OfflineChineseDictionary.shared }
             else if !ready { primary = UnconfiguredLookupProvider(cloudDisabled: cloud) }
             else if cloud { primary = KeychainDeepSeekProvider(store: cloudCredentialStore, purpose: .lookup) }
-            else { primary = provider }
+            else { primary = Self.makeProvider(environment: ProcessInfo.processInfo.environment, configuration: configuration) }
             coordinator.configurePrimaryProvider(primary,
                 label: serviceSettings.usesOfflineDictionary ? OfflineChineseDictionary.label : managed ? "Claude" : cloud ? "DeepSeek" : "Ollama", isCloud: managed || cloud)
             appliedPrimaryConfiguration = identity

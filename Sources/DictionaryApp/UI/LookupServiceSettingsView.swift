@@ -3,34 +3,57 @@ import SwiftUI
 struct LookupServiceSettingsView: View {
     @ObservedObject var settings: LookupServiceSettings
     @ObservedObject var cloud: CloudSettings
+    @ObservedObject var local: LocalModelSettings
+    @Binding var section: DictionarySettingsSection
     @State private var consent = false
-    @State private var choosingCloud = false
+    var onContinue: (() -> Void)?
+
+    private var localReady: Bool {
+        local.status == .available && !local.isChecking &&
+            (!local.canEdit || LocalModelConfiguration.matches(local.configuration.model, local.selectedModel))
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("当前：\(settings.label)").font(.system(size: 14, weight: .medium))
+        VStack(alignment: .leading, spacing: 14) {
+            Text("当前：\(settings.label)").font(.headline)
             if settings.isManaged {
-                Text("本次启动已指定服务。正常重开应用后可在此选择。").font(.system(size: 12))
+                Text("本次启动已指定主服务。")
+                DisclosureGroup("DeepSeek 辅助查询配置") { CloudSettingsView(settings: cloud) }
             } else {
                 HStack {
-                    Button(settings.usesOfflineDictionary ? "✓ 离线词典" : "离线词典") {
-                        settings.choose(.offline); choosingCloud = false
-                    }.disabled(settings.usesOfflineDictionary)
-                    Button(settings.selected == .local ? "✓ Ollama 本地" : "Ollama 本地") { settings.choose(.local); choosingCloud = false }
-                        .disabled(settings.selected == .local).accessibilityIdentifier("choose-local-service")
-                    Button(settings.selected == .deepSeek ? "✓ DeepSeek 云端" : "DeepSeek 云端…") { choosingCloud = true }
-                        .disabled(settings.selected == .deepSeek).accessibilityIdentifier("choose-deepseek-service")
+                    if onContinue == nil {
+                        Button("离线词典") { settings.choose(.offline); section = .service }
+                    }
+                    Button("Ollama 本地") {
+                        section = .local
+                        Task { await local.check() }
+                    }.accessibilityIdentifier("choose-local-service")
+                    Button("DeepSeek 云端") {
+                        section = .cloud
+                        consent = false
+                    }.accessibilityIdentifier("choose-deepseek-service")
                 }
-                Text(settings.usesOfflineDictionary ? "基础释义保存在本机。选择 AI 服务后可按语境查词、翻译句段。" : settings.selected == .deepSeek ? "查询文字会发送至 DeepSeek，API 按用量收费。" : "本地查询需要已运行的 Ollama 和已安装模型；文字留在本机。")
-                    .font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
-                if choosingCloud {
-                    Toggle("同意查询时发送所选文字及可用语境至 api.deepseek.com，并承担 API 用量费用。", isOn: $consent)
-                        .font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
-                    if !settings.cloudAvailable { Text("请展开 DeepSeek 配置，保存或启用密钥。").font(.system(size: 12)) }
-                    Button("确认使用 DeepSeek") { settings.choose(.deepSeek, cloudConsent: consent); choosingCloud = false }
-                        .disabled(!settings.cloudAvailable || !consent)
+                if section == .local {
+                    Text("文字留在这台 Mac。请先运行 Ollama 并安装一个模型。")
+                    LocalModelSettingsView(settings: local)
+                    Button(onContinue == nil ? "使用 Ollama 本地" : "使用 Ollama 并继续查询") {
+                        if settings.choose(.local) { onContinue?() }
+                    }.disabled(!localReady)
+                } else if section == .cloud {
+                    CloudSettingsView(settings: cloud)
+                    if settings.selected != .deepSeek {
+                        Toggle("同意查询时将英文和语境发送至 api.deepseek.com，并承担 API 用量费用。", isOn: $consent)
+                    }
+                    Button(onContinue == nil ? "使用 DeepSeek 云端" : "使用 DeepSeek 并继续查询") {
+                        if settings.choose(.deepSeek, cloudConsent: consent || settings.selected == .deepSeek) {
+                            onContinue?()
+                        }
+                    }.disabled(cloud.isBusy || !settings.cloudAvailable || (!consent && settings.selected != .deepSeek))
+                } else {
+                    Text("Ollama 使用本机已安装的模型。DeepSeek 需要 API 密钥和可用额度。")
                 }
             }
         }
+        .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
     }
 }

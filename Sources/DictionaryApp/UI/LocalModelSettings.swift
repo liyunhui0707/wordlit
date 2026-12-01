@@ -1,13 +1,13 @@
 import Foundation
 import Combine
 
-/// Immutable launch snapshot shared by the provider factory and Settings.
+/// Environment overrides retain precedence over the saved selection.
 struct LocalModelConfiguration {
     static let modelPreference = "Dictionary.Ollama.model"
     static let defaultModel = "qwen2.5:7b"
     let isActive: Bool
     let environmentOverride: Bool
-    let model: String
+    fileprivate(set) var model: String
 
     init(environment: [String: String], savedModel: String?) {
         isActive = environment["DICTIONARY_PROVIDER"]?.lowercased() != "claude"
@@ -33,7 +33,7 @@ struct LocalModelConfiguration {
 @MainActor
 final class LocalModelSettings: ObservableObject {
     enum Status { case unchecked, available, missingModel, unavailable, timedOut, invalidResponse }
-    let configuration: LocalModelConfiguration
+    @Published private(set) var configuration: LocalModelConfiguration
     @Published private(set) var status: Status = .unchecked
     @Published private(set) var isChecking = false
     @Published private(set) var models: [String] = []
@@ -54,9 +54,6 @@ final class LocalModelSettings: ObservableObject {
     }
 
     var canEdit: Bool { configuration.isActive && !configuration.environmentOverride }
-    var restartRequired: Bool {
-        canEdit && savedModel.map { !LocalModelConfiguration.matches($0, configuration.model) } == true
-    }
     var canSave: Bool {
         canEdit && !isChecking && LocalModelConfiguration.validModel(selectedModel) &&
             models.contains(selectedModel) && selectedModel != savedModel
@@ -82,7 +79,7 @@ final class LocalModelSettings: ObservableObject {
             let names = try await probe.models()
             try Task.checkCancellation()
             models = names
-            let preferred = savedModel ?? configuration.model
+            let preferred = configuration.model
             selectedModel = names.first { LocalModelConfiguration.matches(preferred, $0) } ?? ""
             status = names.contains { LocalModelConfiguration.matches(configuration.model, $0) } ? .available : .missingModel
         } catch is CancellationError { status = .unchecked }
@@ -98,8 +95,10 @@ final class LocalModelSettings: ObservableObject {
     @discardableResult
     func saveSelection() -> Bool {
         guard canSave else { return false }
-        persistModel(selectedModel)
         savedModel = selectedModel
+        configuration.model = selectedModel
+        status = .available
+        persistModel(selectedModel)
         return true
     }
 }
