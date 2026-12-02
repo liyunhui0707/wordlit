@@ -345,6 +345,7 @@ struct LocalModelSettingsView: View {
 
 struct CloudSettingsView: View {
     @ObservedObject var settings: CloudSettings
+    var primary = false
     @StateObject private var input = CloudSettingsInput()
 
     var body: some View {
@@ -358,17 +359,17 @@ struct CloudSettingsView: View {
                     }
                     Spacer()
                     if settings.isEnabled { Button("关闭") { settings.disable() } }
-                    else { Button("启用已存密钥") { Task { await settings.enableSavedKey() } } }
+                    else { Button(primary ? "启用已存密钥并设为默认" : "启用已存密钥") { Task { await settings.enableSavedKey() } } }
                 }
             }
-            Text("发起 DeepSeek 查询时，会发送选词、可获取的原句和附近语境，API 可能产生费用。保存密钥后，可在「查词服务」中选择云端查词。")
+            Text(primary ? "设为默认后，查词和翻译会将英文及可用语境发送至 api.deepseek.com，API 按用量收费。保存密钥不会提交当前草稿。" : "主动询问 DeepSeek 时会发送选词及可用语境，API 按用量收费。")
                 .font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary).fixedSize(horizontal: false, vertical: true)
             DictionaryCard {
                 Label("API 密钥", systemImage: "key").font(.system(size: 13, weight: .medium))
                 SecureField("输入新密钥或替换现有密钥", text: $input.draft)
                     .textFieldStyle(.roundedBorder).accessibilityIdentifier("deepseek-api-key")
                 HStack {
-                    Button("保存并启用") {
+                    Button(primary ? "保存并设为默认" : "保存并启用") {
                         let key = input.draft
                         input.draft = ""
                         Task { await settings.save(key) }

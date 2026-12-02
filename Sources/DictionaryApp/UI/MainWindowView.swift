@@ -72,6 +72,10 @@ struct MainWindowView: View {
                                 }
                             }.padding(.top, 30)
                         }
+                        if isHome && !serviceSettings.isManaged && serviceSettings.cloudAvailable && serviceSettings.selected != .deepSeek {
+                            Button("已有 DeepSeek 密钥 · 查看并设为默认", action: onSetup)
+                                .buttonStyle(.link)
+                        }
                         searchInput
                         if !isHome {
                             Divider()
@@ -105,6 +109,9 @@ struct MainWindowView: View {
                     Text(request.target).font(.title3).lineLimit(2)
                     if let sentence = request.context { Text(sentence).lineLimit(3) }
                 }
+                if state.pendingSetup?.task == .dictionary && serviceSettings.usesOfflineDictionary {
+                    Button("仅查离线基础词义") { state.continueOffline(using: serviceSettings) }
+                }
                 Divider()
                 if let local, let cloud {
                     ScrollView {
@@ -114,7 +121,7 @@ struct MainWindowView: View {
                     }
                 }
             }.padding(20).frame(width: 520, height: 440)
-                .onAppear { setupSection = serviceSettings.selected == .deepSeek ? .cloud : .service }
+                .onAppear { setupSection = .cloud }
         }
         .onAppear {
             readiness.refresh()

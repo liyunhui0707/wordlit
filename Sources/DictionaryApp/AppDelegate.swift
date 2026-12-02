@@ -29,8 +29,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appliedPrimaryConfiguration: String?
     private lazy var serviceSettings = LookupServiceSettings(
         saved: preferences.string(forKey: LookupServiceSettings.preference),
+        localFallback: preferences.object(forKey: LookupServiceSettings.localFallbackPreference) as? Bool,
         isManaged: !localConfiguration.isActive,
         persist: { [weak self] in self?.preferences.set($0, forKey: LookupServiceSettings.preference) },
+        persistLocalFallback: { [weak self] in self?.preferences.set($0, forKey: LookupServiceSettings.localFallbackPreference) },
         changed: { [weak self] in self?.applyLookupConfiguration() })
     private lazy var localSettings = LocalModelSettings(configuration: localConfiguration,
         savedModel: preferences.string(forKey: LocalModelConfiguration.modelPreference),
@@ -47,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         applyProvider: { [weak self] provider in
             self?.configuredCloudProvider = provider
             self?.serviceSettings.setCloudAvailable(provider != nil)
+        }, onExplicitEnable: { [weak self] in
+            self?.serviceSettings.choose(.deepSeek, cloudConsent: true)
         })
     private lazy var readiness = AppReadiness.live(diagnostics: diagnostics)
     private lazy var updateWindow = ReleaseUpdateWindow(installed:
@@ -139,7 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return ClaudeProvider(apiKey: key, model: configuration.model)
         default:
             let keepAlive = env["OLLAMA_KEEP_ALIVE"] ?? "30m"
-            return OllamaProvider(model: configuration.model, keepAlive: keepAlive)
+            return LocalLookupProvider(model: configuration.model,
+                ollama: OllamaProvider(model: configuration.model, keepAlive: keepAlive))
         }
     }
 
@@ -162,15 +167,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let managed = !localConfiguration.isActive
         let selected = serviceSettings.selected
         let cloud = !managed && selected == .deepSeek
-        let ready = managed || !serviceSettings.needsSetup
         let configuration = LocalModelConfiguration(environment: ProcessInfo.processInfo.environment,
             savedModel: preferences.string(forKey: LocalModelConfiguration.modelPreference))
         let model = selected == .local || managed ? configuration.model : ""
-        let identity = "\(model)/\(managed)/\(selected?.rawValue ?? "unconfigured")/\(ready)"
+        let identity = "\(model)/\(managed)/\(selected?.rawValue ?? "unconfigured")"
         if identity != appliedPrimaryConfiguration {
             let primary: TranslationProvider
             if serviceSettings.usesOfflineDictionary { primary = OfflineChineseDictionary.shared }
-            else if !ready { primary = UnconfiguredLookupProvider(cloudDisabled: cloud) }
             else if cloud { primary = KeychainDeepSeekProvider(store: cloudCredentialStore, purpose: .lookup) }
             else { primary = Self.makeProvider(environment: ProcessInfo.processInfo.environment, configuration: configuration) }
             coordinator.configurePrimaryProvider(primary,

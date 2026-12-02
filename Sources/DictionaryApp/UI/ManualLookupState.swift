@@ -33,8 +33,7 @@ final class ManualLookupState: ObservableObject {
 
     @discardableResult
     func submit(_ request: LookupRequest, service: LookupServiceSettings?) -> LookupOperation? {
-        if let service, (service.needsSetup || service.usesOfflineDictionary),
-           (request.context != nil || request.task == .translation || !service.usesOfflineDictionary) {
+        if service?.usesOfflineDictionary == true, request.context != nil || request.task == .translation {
             pendingSetup = request
             return nil
         }
@@ -43,7 +42,14 @@ final class ManualLookupState: ObservableObject {
 
     @discardableResult
     func continueQuery(using service: LookupServiceSettings) -> LookupOperation? {
-        guard let request = pendingSetup, !service.usesOfflineDictionary, !service.needsSetup else { return nil }
+        guard let request = pendingSetup, !service.usesOfflineDictionary else { return nil }
+        pendingSetup = nil
+        return coordinator.submit(request, to: .manual)
+    }
+
+    @discardableResult
+    func continueOffline(using service: LookupServiceSettings) -> LookupOperation? {
+        guard service.usesOfflineDictionary, let request = pendingSetup, request.task == .dictionary else { return nil }
         pendingSetup = nil
         return coordinator.submit(request, to: .manual)
     }

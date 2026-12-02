@@ -127,7 +127,8 @@ struct LookupResultView: View {
     @ViewBuilder private var cloudControls: some View {
         if showsCloudControls, cloud.isConfigured, cloud.offer != nil {
             Divider()
-            CloudAssistanceView(state: cloud, originalLabel: primaryLabel ?? "原始 AI")
+            CloudAssistanceView(state: cloud, originalLabel: phase.result?.translation.dictionaryHeadword != nil
+                ? OfflineChineseDictionary.label : primaryLabel ?? "原始 AI")
         }
     }
 

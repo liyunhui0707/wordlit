@@ -39,10 +39,15 @@ actor OfflineChineseDictionary: TranslationProvider {
         return answer
     }
 
+    func translateText(_ text: String, targetLanguage: String) async throws -> TextTranslation {
+        throw DictionaryError.sentenceNeedsModel
+    }
+
     enum DictionaryError: LocalizedError {
-        case missing, unavailable
+        case missing, unavailable, sentenceNeedsModel
         var errorDescription: String? {
             switch self {
+            case .sentenceNeedsModel: "离线英汉词典仅提供基础词义。翻译整句请设置 DeepSeek 密钥或启用有模型的 Ollama。"
             case .missing: "离线英汉词典未收录这个词形。可尝试原形，或在设置中启用 AI 查词。"
             case .unavailable: "无法读取随应用安装的英汉词库，请重新安装 Wordlit。"
             }

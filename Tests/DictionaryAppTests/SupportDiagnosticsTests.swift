@@ -41,7 +41,8 @@ struct SupportDiagnosticsTests {
     @Test func typedFailuresIgnoreRawDescriptionsAndSeparateRecoveryCategories() {
         let secret = "PRIVATE_ERROR_SENTINEL"
         let cases: [(Error, SupportIssue)] = [
-            (LookupServiceSetupError(cloudDisabled: false), .setupRequired),
+            (OfflineChineseDictionary.DictionaryError.sentenceNeedsModel, .setupRequired),
+            (LocalLookupProvider.LocalLookupError.selectedModelMissing, .modelOrEndpointUnavailable),
             (TranslationError.apiError(status: -1, body: secret), .connectionFailed),
             (TranslationError.apiError(status: 404, body: secret), .modelOrEndpointUnavailable),
             (TranslationError.unparseableJSON(rawOutput: secret), .invalidResponse),

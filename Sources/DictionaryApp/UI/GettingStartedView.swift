@@ -27,8 +27,7 @@ struct GettingStartedView: View {
             Text("在主窗口输入英文单词即可离线查词。启用 AI 后可查看语境释义和句段译文。")
                 .font(.system(size: 13))
             HStack {
-                Label(service.usesOfflineDictionary ? OfflineChineseDictionary.label : service.label,
-                      systemImage: service.needsSetup && !service.usesOfflineDictionary ? "exclamationmark.circle" : "checkmark.circle")
+                Label(service.label, systemImage: "checkmark.circle")
                 Spacer()
                 Button(service.needsSetup ? "设置服务" : "更改", action: onService)
             }

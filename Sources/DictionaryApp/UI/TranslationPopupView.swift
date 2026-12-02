@@ -26,6 +26,9 @@ struct TranslationPopupView: View {
         let size = PopupContentSize(available: state.availableSize, measuredHeight: state.contentHeight)
         if state.contentHeight > size.contentHeight,
            case .finished(let request, .success(let result)) = cloud.displayedPhase(for: state.phase) {
+            if result.translation.dictionaryHeadword != nil {
+                return "\(request.target) · \(OfflineChineseDictionary.label)"
+            }
             let source = cloud.showsCloudAnswer(for: state.phase) ? "DeepSeek AI" :
                 primaryLabel ?? (cloud.offer == nil ? "AI 建议" : "原始 AI")
             if request.task == .translation { return "句段翻译 · \(source)" }

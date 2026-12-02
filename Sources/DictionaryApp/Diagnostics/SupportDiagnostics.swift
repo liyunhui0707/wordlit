@@ -10,7 +10,8 @@ enum SupportIssue: String, Codable {
     case noMeaning, captureUnavailable, permissionRequired, sourceChanged, clipboardRestoreFailed, unknown
 
     static func classify(_ error: Error) -> Self {
-        if error is LookupServiceSetupError { return .setupRequired }
+        if error as? OfflineChineseDictionary.DictionaryError == .sentenceNeedsModel { return .setupRequired }
+        if error is LocalLookupProvider.LocalLookupError { return .modelOrEndpointUnavailable }
         if let error = error as? CloudAssistanceError {
             switch error {
             case .notConfigured: return .setupRequired
@@ -174,7 +175,7 @@ final class SupportDiagnostics: ObservableObject {
         let validVersion = version.flatMap { $0.range(of: "^[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}$", options: .regularExpression) != nil ? $0 : nil } ?? "unknown"
         let permission: Report.Permission
         switch readiness.permission { case .unchecked: permission = .unchecked; case .required: permission = .required; case .granted: permission = .granted }
-        let provider: Report.Service = service.isManaged ? .managed : service.usesOfflineDictionary ? .offline : service.needsSetup ? .unconfigured : service.selected == .local ? .local : .cloud
+        let provider: Report.Service = service.isManaged ? .managed : service.usesOfflineDictionary ? .offline : service.selected == .local ? .local : .cloud
         let model: Report.ModelCheck
         if provider != .local { model = .notApplicable }
         else {
