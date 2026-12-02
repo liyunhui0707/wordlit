@@ -12,12 +12,13 @@ enum LookupOutcome {
 
 enum LookupPhase {
     case idle
+    case appleSentence(LookupRequest, UUID, @MainActor (Result<String, Error>) -> Void)
     case reviewingContext(LookupRequest, id: UUID)
     // UI-only monotonic timing, freshly created for every submission (even the same request).
     case loading(LookupRequest, startedAt: ContinuousClock.Instant = .now)
     case finished(LookupRequest, LookupOutcome)
 
-    var isLoading: Bool { if case .loading = self { return true }; return false }
+    var isLoading: Bool { switch self { case .loading, .appleSentence: return true; default: return false } }
     var result: LookupResult? { if case .finished(_, let outcome) = self { return outcome.result }; return nil }
     var isCancelled: Bool { if case .finished(_, let outcome) = self { return outcome.isCancelled }; return false }
 }
@@ -62,6 +63,7 @@ final class LookupCoordinator: ObservableObject {
     let manualCloud: CloudAssistanceState
     let selectionCloud: CloudAssistanceState
     private var provider: TranslationProvider
+    let supportsAppleSentences: Bool
     private let targetLanguage: String
     private let support: SupportDiagnostics?
     private var active: [LookupChannel: LookupOperation] = [:]
@@ -70,7 +72,8 @@ final class LookupCoordinator: ObservableObject {
     private(set) var selectionIntent = UUID()
 
     init(provider: TranslationProvider, targetLanguage: String = "简体中文", cloudProvider: TranslationProvider? = nil,
-         support: SupportDiagnostics? = nil) {
+         support: SupportDiagnostics? = nil, supportsAppleSentences: Bool = false) {
+        self.supportsAppleSentences = supportsAppleSentences
         self.support = support
         manualCloud = CloudAssistanceState(provider: cloudProvider, language: targetLanguage)
         selectionCloud = CloudAssistanceState(provider: cloudProvider, language: targetLanguage)
@@ -117,19 +120,40 @@ final class LookupCoordinator: ObservableObject {
                 try Task.checkCancellation()
                 let translation = try await provider.translate(request, targetLanguage: language)
                 outcome = .success(LookupResult(request: request, translation: translation))
+            } catch OfflineChineseDictionary.DictionaryError.sentenceNeedsModel where self?.supportsAppleSentences == true {
+                guard let self, let operation, self.active[channel]?.id == operation.id else { return }
+                self.publish(.appleSentence(request, operation.id) { [weak self, weak operation] answer in
+                    guard let self, let operation else { return }
+                    switch answer {
+                    case .success(let text):
+                        let translation = Translation(textTranslation: TextTranslation(translatedText: text, appleOffline: true))
+                        self.finish(operation, channel: channel, outcome: .success(LookupResult(request: request, translation: translation)))
+                    case .failure(let error) where error is CancellationError:
+                        self.finish(operation, channel: channel, outcome: .cancelled)
+                    case .failure(let error):
+                        self.finish(operation, channel: channel, outcome: .failure(error.localizedDescription, rawOutput: nil),
+                                    issue: SupportIssue.classify(error))
+                    }
+                }, to: channel)
+                return
             } catch {
                 supportIssue = SupportIssue.classify(error)
                 outcome = .failure(error.localizedDescription, rawOutput: (error as? TranslationError)?.rawOutput)
             }
-            guard let self, let operation, self.active[channel]?.id == operation.id else { return }
-            self.active[channel] = nil
-            if channel == .manual, let result = outcome.result { self.lastManualResult = result }
-            self.cloud(for: channel).prepare(request)
-            self.support?.finished(request, outcome: outcome, issue: supportIssue, channel: channel)
-            self.publish(.finished(request, outcome), to: channel)
-            operation.resolve(outcome)
+            guard let operation else { return }
+            self?.finish(operation, channel: channel, outcome: outcome, issue: supportIssue)
         })
         return operation
+    }
+
+    private func finish(_ operation: LookupOperation, channel: LookupChannel, outcome: LookupOutcome, issue: SupportIssue? = nil) {
+        guard active[channel]?.id == operation.id else { return }
+        active[channel] = nil
+        if channel == .manual, let result = outcome.result { lastManualResult = result }
+        cloud(for: channel).prepare(outcome.isCancelled ? nil : operation.request)
+        support?.finished(operation.request, outcome: outcome, issue: issue, channel: channel)
+        publish(.finished(operation.request, outcome), to: channel)
+        operation.resolve(outcome)
     }
 
     func cancel(_ channel: LookupChannel) {

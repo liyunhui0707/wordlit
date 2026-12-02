@@ -41,6 +41,10 @@ struct LookupResultView: View {
                 LookupTaskSwitch(request: request) { onChangeTask(request, $0) }
             }
             switch displayedPhase {
+            case .appleSentence(let request, let id, let complete):
+                if #available(macOS 15, *) {
+                    AppleSentenceView(request: request, complete: complete).id(id)
+                }
             case .reviewingContext(let request, let id):
                 ScreenContextReviewView(request: request, id: id, providerLabel: primaryLabel ?? "当前服务",
                     onConfirm: onReviewContext ?? { id, _, _ in onConfirmScreenContext?(id); return true }, onCancel: onCancel).id(id)
@@ -128,7 +132,7 @@ struct LookupResultView: View {
         if showsCloudControls, cloud.isConfigured, cloud.offer != nil {
             Divider()
             CloudAssistanceView(state: cloud, originalLabel: phase.result?.translation.dictionaryHeadword != nil
-                ? OfflineChineseDictionary.label : primaryLabel ?? "原始 AI")
+                ? OfflineChineseDictionary.label : phase.result?.translation.textTranslation?.appleOffline == true ? "Apple 离线翻译" : primaryLabel ?? "原始 AI")
         }
     }
 
@@ -139,7 +143,7 @@ struct LookupResultView: View {
 
     private var referenceTarget: String? {
         switch phase {
-        case .idle, .reviewingContext: return nil
+        case .idle, .reviewingContext, .appleSentence: return nil
         case .loading(let request, _), .finished(let request, _): return request.task == .dictionary && !request.target.isEmpty ? request.target : nil
         }
     }
@@ -147,7 +151,7 @@ struct LookupResultView: View {
     private var switchableRequest: LookupRequest? {
         switch displayedPhase {
         case .loading(let request, _), .finished(let request, _): return request.target.isEmpty ? nil : request
-        case .idle, .reviewingContext: return nil
+        case .idle, .reviewingContext, .appleSentence: return nil
         }
     }
 

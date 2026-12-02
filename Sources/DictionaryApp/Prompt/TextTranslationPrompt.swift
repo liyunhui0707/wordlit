@@ -2,6 +2,8 @@ import Foundation
 
 struct TextTranslation: Codable, Sendable {
     let translatedText: String
+    var appleOffline = false
+    private enum CodingKeys: String, CodingKey { case translatedText }
 
     static func decode(_ raw: String) throws -> Self {
         let decoder = JSONDecoder(); decoder.keyDecodingStrategy = .convertFromSnakeCase

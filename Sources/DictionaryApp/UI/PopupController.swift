@@ -66,6 +66,7 @@ final class PopupController {
         let intent = coordinator.selectionIntent
         return { [weak self] in
             guard let self, self.coordinator.selectionIntent == intent, !self.state.isPinned else { return }
+            if case .appleSentence = self.state.phase { return } // The macOS language download sheet can take focus.
             self.close()
         }
     }
@@ -93,7 +94,7 @@ final class PopupController {
             Task { @MainActor in dismiss?() }
         }
         localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            if let self, event.window !== self.window, !self.state.isPinned { self.close() }
+            if let self, event.window !== self.window { self.outsideClickAction()() }
             return event
         }
     }

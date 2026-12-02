@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.applyLookupConfiguration()
         })
     private lazy var coordinator = LookupCoordinator(provider: OfflineChineseDictionary.shared, targetLanguage: targetLanguage,
-        support: support)
+        support: support, supportsAppleSentences: { if #available(macOS 15, *) { return true }; return false }())
     private lazy var firstLookupProgress = FirstLookupProgress(coordinator: coordinator)
     private lazy var cloudSettings = CloudSettings(store: cloudCredentialStore,
         enabled: preferences.bool(forKey: CloudSettings.enabledPreference),

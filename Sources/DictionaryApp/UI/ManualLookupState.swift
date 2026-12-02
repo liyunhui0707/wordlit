@@ -33,7 +33,8 @@ final class ManualLookupState: ObservableObject {
 
     @discardableResult
     func submit(_ request: LookupRequest, service: LookupServiceSettings?) -> LookupOperation? {
-        if service?.usesOfflineDictionary == true, request.context != nil || request.task == .translation {
+        let needsSetup = request.task == .translation ? !coordinator.supportsAppleSentences : request.context != nil
+        if service?.usesOfflineDictionary == true, needsSetup {
             pendingSetup = request
             return nil
         }

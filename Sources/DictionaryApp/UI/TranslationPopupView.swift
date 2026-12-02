@@ -31,7 +31,7 @@ struct TranslationPopupView: View {
             }
             let source = cloud.showsCloudAnswer(for: state.phase) ? "DeepSeek AI" :
                 primaryLabel ?? (cloud.offer == nil ? "AI 建议" : "原始 AI")
-            if request.task == .translation { return "句段翻译 · \(source)" }
+            if request.task == .translation { return "句段翻译 · \(result.translation.textTranslation?.appleOffline == true ? "Apple 离线翻译" : source)" }
             let meaning = AIMeaningPresentation(target: request.target, answer: result.translation.meaningInContext)
             return "\(request.target) · \(source)：\(meaning.text)"
         }

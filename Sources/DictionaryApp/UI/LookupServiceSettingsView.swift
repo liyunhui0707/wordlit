@@ -28,7 +28,7 @@ struct LookupServiceSettingsView: View {
                     }.accessibilityIdentifier("choose-local-service")
                 }
                 if section == .local {
-                    Text("可在未启用 DeepSeek 时使用本机 Ollama。没有可用的本地服务或模型时，仅提供离线词典的基础释义。")
+                    Text("可在未启用 DeepSeek 时使用本机 Ollama。没有可用的本地服务或模型时，可使用离线词典查词，macOS 15 及以上还可使用 Apple 离线翻译整句。")
                     LocalModelSettingsView(settings: local)
                     if settings.localFallbackEnabled && onContinue == nil {
                         Button("停用 Ollama 备选") { settings.choose(.offline) }

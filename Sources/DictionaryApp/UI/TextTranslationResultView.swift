@@ -8,7 +8,7 @@ struct TextTranslationResultView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("译文 · \(providerLabel)").font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
+                Text("译文 · \(translation?.appleOffline == true ? "Apple 离线翻译" : providerLabel)").font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
                 Spacer()
                 if let translation {
                     Button("复制译文") {
@@ -25,7 +25,7 @@ struct TextTranslationResultView: View {
                 Text(request.target).font(.system(size: 14, design: .serif)).lineSpacing(4).padding(.top, 6)
             }.font(.system(size: 12)).foregroundStyle(DictionaryStyle.secondary)
             SpeechButton(text: request.target, label: "朗读原文")
-            Text("AI 翻译，可能有误。").font(.system(size: 11)).foregroundStyle(DictionaryStyle.secondary)
+            Text(translation?.appleOffline == true ? "在本机翻译。" : "AI 翻译，可能有误。").font(.system(size: 11)).foregroundStyle(DictionaryStyle.secondary)
         }
     }
 }
