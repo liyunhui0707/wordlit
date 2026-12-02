@@ -15,9 +15,11 @@ struct LookupServiceSettingsTests {
         #expect(settings.choose(.deepSeek, cloudConsent: true))
         #expect(!settings.needsSetup && writes == ["deepSeek"])
         settings.setCloudAvailable(false)
-        #expect(settings.needsSetup && settings.selected == .deepSeek)
+        #expect(settings.needsSetup && settings.selected == .offline)
         #expect(settings.choose(.local) && !settings.needsSetup)
-        #expect(writes == ["deepSeek", "local"])
+        #expect(writes == ["deepSeek"])
+        settings.setCloudAvailable(true)
+        #expect(settings.selected == .deepSeek)
     }
 
     @Test func restoredChoiceAndManagedLaunchNeverPersistOnConstruction() {
@@ -49,11 +51,11 @@ struct LookupServiceSettingsTests {
         await new.succeed("bank", meaning: "河岸")
         #expect(await next.value.result?.translation.meaningInContext == "河岸")
         #expect(coordinator.primaryLabel == "DeepSeek" && coordinator.primaryIsCloud)
-        coordinator.configurePrimaryProvider(UnconfiguredLookupProvider(cloudDisabled: true), label: "DeepSeek", isCloud: true)
+        coordinator.configurePrimaryProvider(OfflineChineseDictionary.shared, label: OfflineChineseDictionary.label, isCloud: false)
         coordinator.closeManual()
         #expect(coordinator.manual.result == nil && coordinator.lastManualResult == nil)
-        let disabled = coordinator.submit(try .manual(target: "bank", context: ""), to: .manual)
-        #expect(await disabled.value.result == nil)
+        let fallback = coordinator.submit(try .manual(target: "reader", context: ""), to: .manual)
+        #expect(await fallback.value.result?.translation.dictionaryHeadword == "reader")
         #expect(await new.calls.count == 1)
     }
 }

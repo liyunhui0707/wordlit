@@ -9,10 +9,13 @@ final class CloudSettings: ObservableObject {
     @Published private(set) var message: String
     private let store: any CloudCredentialStore
     private let persistEnabled: (Bool) -> Void
+    private let onExplicitEnable: () -> Void
     private let applyProvider: (TranslationProvider?) -> Void
 
     init(store: any CloudCredentialStore, enabled: Bool,
-         persistEnabled: @escaping (Bool) -> Void, applyProvider: @escaping (TranslationProvider?) -> Void) {
+         persistEnabled: @escaping (Bool) -> Void, applyProvider: @escaping (TranslationProvider?) -> Void,
+         onExplicitEnable: @escaping () -> Void = {}) {
+        self.onExplicitEnable = onExplicitEnable
         self.store = store
         self.isEnabled = enabled
         self.persistEnabled = persistEnabled
@@ -36,6 +39,7 @@ final class CloudSettings: ObservableObject {
             try await store.save(key)
             guard try await store.read() == key else { throw CloudAssistanceError.credentialUnavailable }
             setEnabled(true)
+            onExplicitEnable()
             message = "密钥已保存至钥匙串，尚未验证 API。"
             return true
         } catch {
@@ -55,6 +59,7 @@ final class CloudSettings: ObservableObject {
                 return
             }
             setEnabled(true)
+            onExplicitEnable()
             message = "已保存的密钥可读取，尚未验证 API。"
         } catch {
             message = "无法访问钥匙串，DeepSeek 已关闭。再次启用时，请允许钥匙串访问。"

@@ -36,11 +36,18 @@ struct ReadingFirstUseTests {
         state.mode = .translation
         #expect(state.submit(service: service) == nil)
         #expect(state.pendingSetup?.task == .translation && state.pendingSetup?.context == nil)
+        #expect(state.continueOffline(using: service) == nil)
         state.dismissSetup()
         state.target = "reader"
         state.context = ""
         state.mode = .dictionary
         #expect(state.submit(service: service) == nil && state.validationMessage != nil)
+        state.context = "A reader arrived."
+        #expect(state.submit(service: service) == nil)
+        let basic = try #require(state.continueOffline(using: service))
+        #expect(await basic.value.result?.translation.dictionaryHeadword == "reader")
+        #expect(state.pendingSetup == nil)
+        state.context = ""
         state.mode = .automatic
         let offline = try #require(state.submit(service: service))
         #expect(await offline.value.result?.translation.dictionaryHeadword == "reader")

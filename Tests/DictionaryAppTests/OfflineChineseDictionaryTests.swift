@@ -29,12 +29,13 @@ struct OfflineChineseDictionaryTests {
     }
 
     @Test func serviceSelectionAndDictionaryProvenance() throws {
-        for service in ["local", "deepSeek"] {
-            let settings = LookupServiceSettings(saved: service)
-            #expect(!settings.usesOfflineDictionary)
-            #expect(settings.choose(.offline))
-            #expect(settings.usesOfflineDictionary)
-        }
+        let local = LookupServiceSettings(saved: "local")
+        #expect(!local.usesOfflineDictionary && local.choose(.offline))
+        #expect(local.usesOfflineDictionary)
+        let cloud = LookupServiceSettings(saved: "deepSeek")
+        #expect(cloud.usesOfflineDictionary)
+        cloud.setCloudAvailable(true)
+        #expect(!cloud.usesOfflineDictionary && cloud.selected == .deepSeek)
         #expect(!LookupServiceSettings(saved: nil, isManaged: true).usesOfflineDictionary)
         let untrusted = Data(#"{"meaningInContext":"释义","dictionaryHeadword":"apple"}"#.utf8)
         #expect(try JSONDecoder().decode(Translation.self, from: untrusted).dictionaryHeadword == nil)

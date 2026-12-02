@@ -26,6 +26,29 @@ struct CloudSettingsTests {
         #expect(await store.value == "synthetic-only")
     }
 
+    @Test func newKeyBecomesPrimaryAndRemovalRestoresTheOptedInLocalRoute() async {
+        let store = MemoryCloudCredentials()
+        var fallback: Bool?
+        var saved = "local"
+        let service = LookupServiceSettings(saved: saved, persist: { saved = $0 }, persistLocalFallback: { fallback = $0 })
+        let cloud = CloudSettings(store: store, enabled: false, persistEnabled: { _ in },
+            applyProvider: { service.setCloudAvailable($0 != nil) },
+            onExplicitEnable: { service.choose(.deepSeek, cloudConsent: true) })
+        #expect(service.selected == .local)
+        #expect(await cloud.save("synthetic-only"))
+        #expect(service.selected == .deepSeek && fallback == true)
+        let restarted = LookupServiceSettings(saved: saved, localFallback: fallback)
+        restarted.setCloudAvailable(true)
+        #expect(restarted.selected == .deepSeek)
+        cloud.disable()
+        #expect(service.selected == .local)
+        await cloud.enableSavedKey()
+        #expect(service.selected == .deepSeek)
+        #expect(service.choose(.offline) && service.selected == .deepSeek)
+        await cloud.remove()
+        #expect(service.usesOfflineDictionary)
+    }
+
     @Test(arguments: ["", "bad key", "bad\nkey", "密钥", String(repeating: "x", count: 4097)])
     func malformedKeysNeverReachStorage(key: String) async {
         let store = MemoryCloudCredentials()

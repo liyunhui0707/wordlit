@@ -24,11 +24,10 @@ struct GettingStartedView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("开始使用").font(.system(size: 18, weight: .semibold))
-            Text("在主窗口输入英文单词即可离线查词。启用 AI 后可查看语境释义和句段译文。")
+            Text("在主窗口输入英文单词即可离线查词。启用 DeepSeek 或 Ollama 可结合原句查词。macOS 15 及以上也可用系统语言包离线翻译整句。")
                 .font(.system(size: 13))
             HStack {
-                Label(service.usesOfflineDictionary ? OfflineChineseDictionary.label : service.label,
-                      systemImage: service.needsSetup && !service.usesOfflineDictionary ? "exclamationmark.circle" : "checkmark.circle")
+                Label(service.label, systemImage: "checkmark.circle")
                 Spacer()
                 Button(service.needsSetup ? "设置服务" : "更改", action: onService)
             }
